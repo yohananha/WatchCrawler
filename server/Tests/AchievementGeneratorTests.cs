@@ -118,7 +118,7 @@ public class AchievementGeneratorTests
 
         Assert.False(result.Achievement.IsFallback); // trimmed, not fallback - we keep the parsed joke
         Assert.True(result.Achievement.Text.Length <= settings.MaxTextChars);
-        Assert.EndsWith("…", result.Achievement.Text);
+        Assert.EndsWith("...", result.Achievement.Text);
         Assert.NotNull(result.Error);
     }
 

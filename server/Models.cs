@@ -86,9 +86,9 @@ public sealed class LlmSettings
     public string ActiveProvider { get; set; } = "Anthropic";
     public string Language { get; set; } = "English";
     public bool AllowProfanity { get; set; }
-    public int MaxTitleChars { get; set; } = 40;
-    public int MaxTextChars { get; set; } = 120;
-    public int MaxRewardChars { get; set; } = 70;
+    public int MaxTitleChars { get; set; } = 26;
+    public int MaxTextChars { get; set; } = 80;
+    public int MaxRewardChars { get; set; } = 45;
     public double Temperature { get; set; } = 1.0;
     public int RecentHistorySize { get; set; } = 10;
     public int EstimatedEventsPerDay { get; set; } = 20;

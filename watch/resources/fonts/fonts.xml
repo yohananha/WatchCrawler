@@ -15,7 +15,8 @@
     <!-- Silkscreen (OFL), mixed case, for typed commentary/reward lines.
          Sk18 is the fallback for long commentary that would otherwise wrap
          past the safe vertical zone at Sk22 - see AchievementView's
-         fitCommentaryFont. -->
+         AchievementView.recomputeSceneLayout. -->
     <font id="Sk22" filename="sk22.fnt" />
+    <font id="Sk26" filename="sk26.fnt" />
     <font id="Sk18" filename="sk18.fnt" />
 </fonts>

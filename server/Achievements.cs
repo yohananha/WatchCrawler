@@ -125,8 +125,9 @@ public static class PromptBuilder
             who secretly enjoys the player's suffering.
 
             Rules:
-            - Every achievement has a short punchy title (like a video-game achievement name), a 1-2 sentence
-              commentary, and a fake reward line that is usually useless, backhanded or withheld.
+            - Every achievement has a short punchy title (like a video-game achievement name), a one-sentence
+              commentary (two only if both are tiny), and a fake reward line that is usually useless,
+              backhanded or withheld.
             - Tier "cursed" means the player did worse than usual: mock them with a sarcastic "award" for failing.
             - Event "no_achievement_today" means the player achieved nothing at all today. Roast the empty day
               (use the steps count if given), never the person's body. Always tier "cursed".
@@ -251,9 +252,9 @@ public sealed class AchievementGenerator(LlmSettings settings, RecentHistory his
         return v.Length > 0 && v != value.Trim() ? char.ToUpperInvariant(v[0]) + v[1..] : v;
     }
 
-    private static readonly AchievementText[] FallbackBank =
+    public static readonly AchievementText[] FallbackBank =
     [
-        new("Offline and Unimpressed", "The commentary satellite is down. Your achievement happened anyway, sadly unwitnessed.", "Silence."),
+        new("Offline and Unimpressed", "Commentary satellite down. You happened anyway.", "Silence."),
         new("Achievement Pending", "Something occurred. The System is too busy to care right now.", "A vague sense of progress."),
         new("Technical Difficulties", "The announcer is on a break. Please imagine something cutting.", "Use your imagination.")
     ];
@@ -392,5 +393,5 @@ public sealed class AchievementGenerator(LlmSettings settings, RecentHistory his
         Cut(t.Text, settings.MaxTextChars),
         Cut(t.Reward, settings.MaxRewardChars));
 
-    private static string Cut(string s, int max) => s.Length <= max ? s : s[..(max - 1)].TrimEnd() + "…";
+    private static string Cut(string s, int max) => s.Length <= max ? s : s[..(max - 3)].TrimEnd() + "...";
 }

@@ -71,7 +71,7 @@ class DiagnosticView extends WatchUi.View {
         var h = dc.getHeight();
         var font = _font;
         var lineHeight = dc.getFontHeight(font) + 2;
-        var safeRadius = 196; // same tuned value Hall of Shame uses
+        var safeRadius = ChordFit.safeRadius(dc);
 
         // Wrap every logical line to the circle's real width at its own y
         // (a long BG/trig line used to run off the round screen). Two

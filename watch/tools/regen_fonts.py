@@ -26,7 +26,7 @@ ACCENTS_LOWER = ACCENTS_UPPER.lower()
 FONTS = {
     # Lowercase accents too: Monkey C's toUpper() may leave them lowercase.
     "px": ("PressStart2P-Regular.ttf", [16, 24, 30, 38, 46, 56], PUNCT + DIGITS + UPPER + ACCENTS_UPPER + ACCENTS_LOWER),
-    "sk": ("Silkscreen-Regular.ttf", [18, 22], PUNCT + DIGITS + UPPER + LOWER + ACCENTS_UPPER + ACCENTS_LOWER),
+    "sk": ("Silkscreen-Regular.ttf", [18, 22, 26], PUNCT + DIGITS + UPPER + LOWER + ACCENTS_UPPER + ACCENTS_LOWER),
 }
 
 

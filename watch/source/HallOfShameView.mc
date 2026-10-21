@@ -13,8 +13,6 @@ import Toybox.WatchUi;
 // vs our discrete Px16/24/30/38/46/56 bitmap fonts, generated per-size
 // since Connect IQ can't scale text) - close in spirit, not pixel-identical.
 class HallOfShameView extends WatchUi.View {
-    private const SAFE_RADIUS = 196; // matches the mockup's tuned value against the dot ring
-
     private var _items as Array<Dictionary>;
     private var _index as Number = 0;
 
@@ -73,7 +71,7 @@ class HallOfShameView extends WatchUi.View {
         }
 
         var title = item.hasKey("title") ? item["title"] as String : "";
-        var fit = ChordFit.fitBlock(dc, title.toUpper(), 114, 272, [_fPx38, _fPx30, _fPx24, _fPx16], cy, SAFE_RADIUS);
+        var fit = ChordFit.fitBlock(dc, title.toUpper(), 114, 272, [_fPx38, _fPx30, _fPx24, _fPx16], cy, ChordFit.safeRadius(dc));
         var titleFont = fit["font"];
         var lines = fit["lines"] as Array<Dictionary>;
         for (var i = 0; i < lines.size(); i++) {
@@ -82,9 +80,9 @@ class HallOfShameView extends WatchUi.View {
         }
 
         var stat = item.hasKey("stat") ? item["stat"] as String : "";
-        var statFont = ChordFit.fitLine(dc, stat, 286, [_fSk22, _fSk18], cy, SAFE_RADIUS);
+        var statFont = ChordFit.fitLine(dc, stat, 286, [_fSk22, _fSk18], cy, ChordFit.safeRadius(dc));
         dc.setColor(0xECECF2, Graphics.COLOR_TRANSPARENT);
-        dc.drawText(cx, 286, statFont, stat, Graphics.TEXT_JUSTIFY_CENTER);
+        dc.drawText(cx, 286, statFont, ChordFit.clipLine(dc, stat, statFont, 286, cy, ChordFit.safeRadius(dc)), Graphics.TEXT_JUSTIFY_CENTER);
 
         var hints = ["SELECT replay"] as Array<String>;
         hints.addAll(extraHints());
@@ -135,7 +133,7 @@ class HallOfShameView extends WatchUi.View {
     }
 
     private function drawEmptyState(dc as Dc, cx as Number, cy as Number) as Void {
-        var fit = ChordFit.fitBlock(dc, "NO ACHIEVEMENTS YET", 140, 290, [_fPx38, _fPx30, _fPx24, _fPx16], cy, SAFE_RADIUS);
+        var fit = ChordFit.fitBlock(dc, "NO ACHIEVEMENTS YET", 140, 290, [_fPx38, _fPx30, _fPx24, _fPx16], cy, ChordFit.safeRadius(dc));
         var font = fit["font"];
         var lines = fit["lines"] as Array<Dictionary>;
         var grey = [0xD4D4DC, 0x56565F];
@@ -149,9 +147,9 @@ class HallOfShameView extends WatchUi.View {
     private function drawHints(dc as Dc, cx as Number, cy as Number, hints as Array<String>, color as Number) as Void {
         var y = 330;
         for (var i = 0; i < hints.size(); i++) {
-            var font = ChordFit.fitLine(dc, hints[i], y, [_fSk18], cy, SAFE_RADIUS);
+            var font = ChordFit.fitLine(dc, hints[i], y, [_fSk18], cy, ChordFit.safeRadius(dc));
             dc.setColor(color, Graphics.COLOR_TRANSPARENT);
-            dc.drawText(cx, y, font, hints[i], Graphics.TEXT_JUSTIFY_CENTER);
+            dc.drawText(cx, y, font, ChordFit.clipLine(dc, hints[i], font, y, cy, ChordFit.safeRadius(dc)), Graphics.TEXT_JUSTIFY_CENTER);
             y += 28;
         }
     }

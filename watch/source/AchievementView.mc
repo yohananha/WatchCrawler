@@ -12,9 +12,24 @@ import Toybox.WatchUi;
 // to look at the actual screen - noted so they're easy to revisit:
 //   - No cross-fade/"wave out": each scene fully replaces the last on cut.
 //   - Ring dots are binary lit/unlit, not alpha-faded.
-//   - Text wraps to a fixed width, not the circle's exact per-line chord.
+//   - Text is fit to the circle's per-line chord (ChordFit) inside the fixed
+//     bands below; anything that still doesn't fit is clipped.
 //   - Tap/back dismiss the whole achievement rather than skipping scenes.
 class AchievementView extends WatchUi.View {
+
+    // The allowed text area: every text element is fit (ChordFit) to the
+    // circle's chord inside one of these vertical bands, so nothing leaves the
+    // round screen. The only place that defines where text may go.
+    private const HERO_Y = 82;
+    private const TITLE_TOP = 142;
+    private const TITLE_BOTTOM = 198;
+    private const STAT_Y = 204;
+    private const COMMENT_TOP = 250;
+    private const COMMENT_BOTTOM = 376;
+    private const REWARD_TOP = 196;
+    private const REWARD_MAIN_BOTTOM = 296;
+    private const REWARD_BOTTOM = 376;
+    private const TIER_WORD_Y = 258;
 
     private var _a as Dictionary;
     private var _tier as Symbol;
@@ -27,13 +42,24 @@ class AchievementView extends WatchUi.View {
 
     private var _recordDuration as Float = 4.5;
     private var _rewardDuration as Float = 3.5;
-    private var _commentaryLines as Array<String> = [];
-    private var _rewardMainLines as Array<String> = [];
+    // Fitted lines are {"text", "top"} (ChordFit.fitBlock), drawn at their own top.
+    private var _commentaryLines as Array<Dictionary> = [];
+    private var _commentaryFont;
+    private var _titleLines as Array<Dictionary> = [];
+    private var _titleFont;
+    private var _hero as String = "";
+    private var _heroFont;
+    private var _stat as String = "";
+    private var _statFont;
+    private var _tierWord as String = "";
+    private var _tierFont;
+    private var _rewardMainLines as Array<Dictionary> = [];
+    private var _rewardMainFont;
+    private var _rewardPunchLines as Array<Dictionary> = [];
+    private var _rewardPunchFont;
     private var _rewardPunch as String?;
 
-    private var _fPx16, _fPx24, _fPx30, _fPx38, _fPx46, _fPx56, _fSk22, _fSk18;
-    private var _commentaryFont;
-    private var _commentaryLineHeight as Number = 30;
+    private var _fPx16, _fPx24, _fPx30, _fPx38, _fPx46, _fPx56, _fSk26, _fSk22, _fSk18;
 
     function initialize(achievement as Dictionary) {
         View.initialize();
@@ -49,6 +75,7 @@ class AchievementView extends WatchUi.View {
         _fPx38 = WatchUi.loadResource(Rez.Fonts.Px38);
         _fPx46 = WatchUi.loadResource(Rez.Fonts.Px46);
         _fPx56 = WatchUi.loadResource(Rez.Fonts.Px56);
+        _fSk26 = WatchUi.loadResource(Rez.Fonts.Sk26);
         _fSk22 = WatchUi.loadResource(Rez.Fonts.Sk22);
         _fSk18 = WatchUi.loadResource(Rez.Fonts.Sk18);
     }
@@ -124,22 +151,32 @@ class AchievementView extends WatchUi.View {
     }
 
     private function recomputeSceneLayout(dc as Dc) as Void {
-        if (_scene == 1) {
+        var cy = dc.getHeight() / 2;
+        var r = ChordFit.safeRadius(dc);
+
+        if (_scene == 0) {
+            _tierWord = stringField("tier", "common").toUpper();
+            _tierFont = ChordFit.fitLine(dc, _tierWord, TIER_WORD_Y, [_fPx46, _fPx38, _fPx30, _fPx24], cy, r);
+            _tierWord = ChordFit.clipLine(dc, _tierWord, _tierFont, TIER_WORD_Y, cy, r);
+        } else if (_scene == 1) {
+            _hero = stringField("hero", "ACTIVITY").toUpper();
+            _heroFont = ChordFit.fitLine(dc, _hero, HERO_Y, [_fPx56, _fPx46, _fPx38, _fPx30, _fPx24], cy, r);
+            _hero = ChordFit.clipLine(dc, _hero, _heroFont, HERO_Y, cy, r);
+
+            var titleFit = ChordFit.fitBlock(dc, stringField("title", "").toUpper(), TITLE_TOP, TITLE_BOTTOM,
+                [_fPx30, _fPx24, _fPx16], cy, r);
+            _titleFont = titleFit["font"];
+            _titleLines = titleFit["lines"] as Array<Dictionary>;
+
+            _stat = stringField("stat", "").toUpper();
+            _statFont = ChordFit.fitLine(dc, _stat, STAT_Y, [_fPx38, _fPx30, _fPx24, _fPx16], cy, r);
+            _stat = ChordFit.clipLine(dc, _stat, _statFont, STAT_Y, cy, r);
+
+            // Biggest font whose wrapped lines fit the band, down to Sk18.
             var text = stringField("text", "");
-            // Prefer the bigger Sk22 for readability; a long (~120 char)
-            // commentary wraps into too many lines at that size and would
-            // run past the safe vertical zone below the stat line, so fall
-            // back to Sk18 (found the hard way: 120 chars at Sk22 wrapped
-            // to 7 lines, ~200px past the bottom of the 454px screen).
-            var maxLines = 4;
-            _commentaryFont = _fSk22;
-            _commentaryLineHeight = 30;
-            _commentaryLines = TextWrap.wrap(dc, text, _fSk22, 380);
-            if (_commentaryLines.size() > maxLines) {
-                _commentaryFont = _fSk18;
-                _commentaryLineHeight = 25;
-                _commentaryLines = TextWrap.wrap(dc, text, _fSk18, 380);
-            }
+            var fit = ChordFit.fitBlock(dc, text, COMMENT_TOP, COMMENT_BOTTOM, [_fSk26, _fSk22, _fSk18], cy, r);
+            _commentaryFont = fit["font"];
+            _commentaryLines = fit["lines"] as Array<Dictionary>;
 
             var typingSec = TypeText.typingDuration(text, 26.0);
             var readBuffer = 1.2 + 0.02 * text.length();
@@ -156,9 +193,21 @@ class AchievementView extends WatchUi.View {
                 mainText = reward.substring(0, (splitIdx as Number) + 1);
                 _rewardPunch = trimLeft(reward.substring((splitIdx as Number) + 1, reward.length())).toUpper();
             }
-            _rewardMainLines = TextWrap.wrap(dc, mainText.toUpper(), _fPx24, 380);
+            var mainFit = ChordFit.fitBlock(dc, mainText.toUpper(), REWARD_TOP, REWARD_MAIN_BOTTOM,
+                [_fPx30, _fPx24, _fPx16], cy, r);
+            _rewardMainFont = mainFit["font"];
+            _rewardMainLines = mainFit["lines"] as Array<Dictionary>;
 
+            _rewardPunchLines = [] as Array<Dictionary>;
             if (_rewardPunch != null) {
+                // Starts right under the main text and may use the rest of the band.
+                var mainLast = _rewardMainLines[_rewardMainLines.size() - 1];
+                var punchTop = (mainLast["top"] as Number) + dc.getFontHeight(_rewardMainFont) + 8;
+                var punchFit = ChordFit.fitBlock(dc, _rewardPunch as String, punchTop, REWARD_BOTTOM,
+                    [_fSk26, _fSk22, _fSk18], cy, r);
+                _rewardPunchFont = punchFit["font"];
+                _rewardPunchLines = punchFit["lines"] as Array<Dictionary>;
+
                 var typingSec2 = TypeText.typingDuration(_rewardPunch as String, 20.0);
                 var d2 = 1.6 + typingSec2 + 1.5 + 0.3 * _rewardMainLines.size();
                 if (d2 < 4.5) { d2 = 4.5; }
@@ -186,37 +235,28 @@ class AchievementView extends WatchUi.View {
             TierIcon.draw(dc, _tier, cx, 206, cell, Palette.tierColorPair(_tier));
         }
 
-        var tierWord = stringField("tier", "common").toUpper();
         var shimmer = _tier == :legendary ? 8.0 : 0.0;
-        var tierFont = Wave.fitFont(dc, tierWord, [_fPx46, _fPx38, _fPx30], 380);
-        Wave.draw(dc, tierWord, tierFont, cx, 258, Palette.tierWordColor(_tier), t - 1.8, 0.06, shimmer);
+        Wave.draw(dc, _tierWord, _tierFont, cx, TIER_WORD_Y, Palette.tierWordColor(_tier), t - 1.8, 0.06, shimmer);
     }
 
     private function drawRecord(dc as Dc, cx as Number, t as Float) as Void {
-        var hero = stringField("hero", "ACTIVITY").toUpper();
-        var title = stringField("title", "").toUpper();
-        var stat = stringField("stat", "").toUpper();
-
-        var heroFont = Wave.fitFont(dc, hero, [_fPx56, _fPx46, _fPx38], 380);
-        var titleFont = Wave.fitFont(dc, title, [_fPx24, _fPx16], 380);
-        var statFont = Wave.fitFont(dc, stat, [_fPx38, _fPx30, _fPx24], 380);
-
-        Wave.draw(dc, hero, heroFont, cx, 82, _palette, t - 0.1, 0.08, 0.0);
-        Wave.draw(dc, title, titleFont, cx, 162, _palette, t - 0.5, 0.03, 0.0);
-        Wave.draw(dc, stat, statFont, cx, 208, _palette, t - 0.9, 0.04, 0.0);
+        Wave.draw(dc, _hero, _heroFont, cx, HERO_Y, _palette, t - 0.1, 0.08, 0.0);
+        for (var i = 0; i < _titleLines.size(); i++) {
+            var tl = _titleLines[i];
+            Wave.draw(dc, tl["text"] as String, _titleFont, cx, tl["top"] as Number, _palette, t - (0.5 + i * 0.2), 0.03, 0.0);
+        }
+        Wave.draw(dc, _stat, _statFont, cx, STAT_Y, _palette, t - 0.9, 0.04, 0.0);
         Burst.draw(dc, cx, 226, _palette, 12, 110, t - 1.3, 0.8);
 
-        var y = 268;
         var typeStart = 1.6;
         var rate = 26.0;
         var cursorColor = _palette[2 % _palette.size()];
         var cumulativeChars = 0;
         for (var i = 0; i < _commentaryLines.size(); i++) {
-            var line = _commentaryLines[i];
+            var line = _commentaryLines[i]["text"] as String;
             var lineStart = typeStart + cumulativeChars / rate;
-            TypeText.draw(dc, line, _commentaryFont, cx, y, cursorColor, t - lineStart, rate, null);
+            TypeText.draw(dc, line, _commentaryFont, cx, _commentaryLines[i]["top"] as Number, cursorColor, t - lineStart, rate, null);
             cumulativeChars += line.length() + 1;
-            y += _commentaryLineHeight;
         }
     }
 
@@ -233,15 +273,23 @@ class AchievementView extends WatchUi.View {
             dc.fillRectangle(cx - barW / 2, 184, barW, 3);
         }
 
-        var y = 208;
         for (var i = 0; i < _rewardMainLines.size(); i++) {
-            Wave.draw(dc, _rewardMainLines[i], _fPx24, cx, y, _palette, t - (0.8 + i * 0.2), 0.03, 0.0);
-            y += 30;
+            var ml = _rewardMainLines[i];
+            Wave.draw(dc, ml["text"] as String, _rewardMainFont, cx, ml["top"] as Number, _palette, t - (0.8 + i * 0.2), 0.03, 0.0);
         }
 
         if (_rewardPunch != null) {
             var hot = lastWord(_rewardPunch as String);
-            TypeText.draw(dc, _rewardPunch as String, _fSk22, cx, y + 6, _palette[2 % _palette.size()], t - 1.6, 20.0, hot);
+            var cursorColor = _palette[2 % _palette.size()];
+            var cumulativeChars = 0;
+            for (var i = 0; i < _rewardPunchLines.size(); i++) {
+                var line = _rewardPunchLines[i]["text"] as String;
+                var lineStart = 1.6 + cumulativeChars / 20.0;
+                // The red word is the last one, so only the last line can hold it.
+                var hotWord = i == _rewardPunchLines.size() - 1 ? hot : null;
+                TypeText.draw(dc, line, _rewardPunchFont, cx, _rewardPunchLines[i]["top"] as Number, cursorColor, t - lineStart, 20.0, hotWord);
+                cumulativeChars += line.length() + 1;
+            }
         }
     }
 

@@ -3,7 +3,7 @@
      process for its whole life and were allocated at once on first use - enough to run it out of
      memory. Now only the one bank an event needs is loaded. scope="background": the background
      job is what reads them. $1$=km, $2$=time, $3$=pace, $4$=sport. Same limits as the server:
-     title<=40, text<=120, reward<=70 chars, and only characters the pixel fonts have. -->
+     title<=26, text<=80, reward<=45 chars, and only characters the pixel fonts have. -->
 <resources>
     <jsonData id="tbCursed" scope="background">[
         ["The Reluctant Shuffle", "$1$ km in $2$. The couch put up a real fight and won.", "Reward withheld. The couch says thanks."],
@@ -88,13 +88,13 @@
     ]</jsonData>
     <jsonData id="tbBatteryLow" scope="background">[
         ["Running On Fumes", "Body Battery is nearly empty. The System suggests a nap, not a lecture.", "One imaginary charging cable."],
-        ["Critical Battery, Human Edition", "You are at the bottom of the bar. Even the watch is worried.", "A sympathetic beep."],
+        ["Critical Battery, Human", "You are at the bottom of the bar. Even the watch is worried.", "A sympathetic beep."],
         ["Low Charge Warning", "Body Battery is near zero. Heroics can wait until tomorrow.", "One power nap voucher."],
         ["Energy Not Found", "The tank is empty. Even the sarcasm is running on reserve.", "A blanket. Use it."],
         ["Recharge Required", "Body Battery hit the floor. Time to plug yourself in, figuratively.", "A pillow, fully charged."]
     ]</jsonData>
     <jsonData id="tbRhrGood" scope="background">[
-        ["Heart: Suspiciously Calm", "Resting heart rate is better than usual. Who are you and what did you do with the couch potato?", "One (1) unearned smugness."],
+        ["Heart: Suspiciously Calm", "Resting heart rate beats your usual. Who are you, and where is the couch potato?", "One (1) unearned smugness."],
         ["Calm Under Pressure", "Resting heart rate below your usual. Zen, or just sleepy?", "A meditation bell. Silent."],
         ["Steady As A Metronome", "Your resting pulse is lower than normal. Smugness permitted, briefly.", "One deep breath."],
         ["Chill Mode Unlocked", "Resting heart rate improved. Your heart is coasting. Show-off.", "A lounge chair for the heart."]

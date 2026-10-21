@@ -12,6 +12,16 @@ import Toybox.Math;
 // combo that fits without clipping.
 class ChordFit {
 
+    // The allowed text area: a circle this far in from the screen edge (196 px
+    // on a 454 px screen, the value tuned against the dot ring). Every text
+    // element is measured against the chord of THIS circle at its own y, and
+    // anything that still doesn't fit is clipped, so no text can leave it.
+    static const EDGE_MARGIN = 31;
+
+    static function safeRadius(dc as Dc) as Number {
+        return dc.getWidth() / 2 - EDGE_MARGIN;
+    }
+
     // fonts: candidates, biggest first. Returns a Dictionary:
     // {"lines" => Array<{"text","top"}>, "font" => the chosen font}.
     static function fitBlock(dc as Dc, text as String, top as Number, bottom as Number,
@@ -49,9 +59,59 @@ class ChordFit {
             }
         }
 
-        // Nothing fit cleanly (pathological input) - smallest font, one
-        // line, may still clip at the very edges. Better than crashing.
-        return { "lines" => [{ "text" => text, "top" => top }], "font" => fonts[fonts.size() - 1] };
+        // Nothing fit (pathological input, e.g. a word wider than the chord):
+        // smallest font, as many lines as the band holds, each hard-clipped to
+        // its chord with "..." so nothing leaves the allowed area.
+        var small = fonts[fonts.size() - 1];
+        var smallH = dc.getFontHeight(small);
+        var smallLineH = smallH + 4;
+        var cap = ((bottom - top) / smallLineH).toNumber();
+        if (cap < 1) {
+            cap = 1;
+        }
+        var rows = [] as Array<Dictionary>;
+        var wi = 0;
+        for (var r = 0; r < cap && wi < words.size(); r++) {
+            var rowTop = top + r * smallLineH;
+            var maxW = chordWidth(rowTop, rowTop + smallH, cy, safeRadius);
+            var row = "";
+            while (wi < words.size()) {
+                var cand = row.length() == 0 ? words[wi] : (row + " " + words[wi]);
+                if (row.length() > 0 && dc.getTextWidthInPixels(cand, small) > maxW) {
+                    break;
+                }
+                row = cand;
+                wi += 1;
+            }
+            if (wi < words.size() && r == cap - 1) {
+                // Out of lines: the rest is cut off by the clip below.
+                row = row + " " + words[wi];
+                wi = words.size();
+            }
+            rows.add({ "text" => clip(dc, row, small, maxW), "top" => rowTop });
+        }
+        return { "lines" => rows, "font" => small };
+    }
+
+    // `text`, cut and ended with "..." until it measures within `maxW`.
+    static function clip(dc as Dc, text as String, font, maxW as Number) as String {
+        if (dc.getTextWidthInPixels(text, font) <= maxW) {
+            return text;
+        }
+        var n = text.length();
+        while (n > 0) {
+            n -= 1;
+            var cut = text.substring(0, n) + "...";
+            if (dc.getTextWidthInPixels(cut, font) <= maxW) {
+                return cut;
+            }
+        }
+        return "";
+    }
+
+    // `text` for a single line drawn at `y`, clipped to the chord there.
+    static function clipLine(dc as Dc, text as String, font, y as Number, cy as Number, safeRadius as Number) as String {
+        return clip(dc, text, font, chordWidth(y, y + dc.getFontHeight(font), cy, safeRadius));
     }
 
     // Greedy word-wrap where each successive line's cap is the chord width at

@@ -8,7 +8,7 @@ import Toybox.Math;
 // original lines only, roast the effort not the body, sarcastic game-show
 // host. $1$=km, $2$=time (M:SS or H:MM:SS), $3$=pace (M:SS/km), $4$=sport.
 //
-// Limits match the server: title<=40, text<=120, reward<=70 chars.
+// Limits match the server: title<=26, text<=80, reward<=45 chars.
 //
 // These are all a watch gets without the AI (no server, wrong key, trial
 // over), so every bank avoids its own recent picks - see pickIndex.
