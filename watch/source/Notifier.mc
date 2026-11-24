@@ -40,7 +40,12 @@ class Notifier {
         var tierUpper = (a["tier"] as String);
         tierUpper = tierUpper.toUpper();
         var title = "system_notice".equals(a["eventType"]) ? "SYSTEM MESSAGE" : tierUpper + " ACHIEVEMENT";
-        return notify(title, a["title"] as String, a["text"] as String);
+        var headline = a["title"] as String;
+        // The watch's pop-up only draws the title line (it wraps), not the
+        // subtitle or body - those only show once the notification is opened
+        // from the list. So the headline goes into the title line itself, with
+        // the subtitle/body kept for the list view.
+        return notify(title + "\n" + headline, headline, a["text"] as String);
     }
 
     private static function notifyViaNotifications(title as String, subtitle as String, body as String) as String {
