@@ -6,10 +6,14 @@ project.manifest = manifest.xml
 # app-settings screen doesn't work for a sideloaded app - see that script)
 # gets picked up too, duplicating every class definition.
 base.sourcePath = source
-base.resourcePath = resources
+# resources-user holds the store/user settings screen (notification toggles
+# only). resources-dev is NOT on this path: that folder's settings.xml is the
+# developer screen (server URL and key), and a build may include only one
+# settings.xml. Developer builds replace this path from dev.jungle.
+base.resourcePath = resources;resources-user
 
 # This file alone is the USER build: code marked (:dev) - diagnostics screen,
-# fake-achievement injector, remote test trigger - is left out, and so are
-# the settings entries (resources-dev/). Developer builds add dev.jungle:
+# fake-achievement injector, remote test trigger - is left out, and so is
+# resources-dev/. Developer builds add dev.jungle:
 #   monkeyc -f "monkey.jungle;dev.jungle" ...   (build_personal.sh --dev)
 base.excludeAnnotations = dev

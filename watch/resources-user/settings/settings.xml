@@ -1,0 +1,35 @@
+<settings xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
+    <!-- Store and sideload user builds (monkey.jungle). Garmin Connect Mobile
+         shows this screen only for an app installed from the Connect IQ Store;
+         a sideloaded build shows "No settings" and every toggle stays on.
+         Boolean switches display the title only. Keep this list in sync with
+         the same toggles in resources-dev/settings/settings.xml.
+         There is no floors-goal-missed event; "Steps goal missed" is the step goal only. -->
+    <setting propertyKey="@Properties.notifyStepsReached" title="@Strings.NotifyStepsReached">
+        <settingConfig type="boolean" />
+    </setting>
+    <setting propertyKey="@Properties.notifyStepsMissed" title="@Strings.NotifyStepsMissed">
+        <settingConfig type="boolean" />
+    </setting>
+    <setting propertyKey="@Properties.notifyFloorsReached" title="@Strings.NotifyFloorsReached">
+        <settingConfig type="boolean" />
+    </setting>
+    <setting propertyKey="@Properties.notifyActivity" title="@Strings.NotifyActivity">
+        <settingConfig type="boolean" />
+    </setting>
+    <setting propertyKey="@Properties.notifyRestingHr" title="@Strings.NotifyRestingHr">
+        <settingConfig type="boolean" />
+    </setting>
+    <setting propertyKey="@Properties.notifyBodyBattery" title="@Strings.NotifyBodyBattery">
+        <settingConfig type="boolean" />
+    </setting>
+    <setting propertyKey="@Properties.notifySedentary" title="@Strings.NotifySedentary">
+        <settingConfig type="boolean" />
+    </setting>
+    <setting propertyKey="@Properties.notifyNothingToday" title="@Strings.NotifyNothingToday">
+        <settingConfig type="boolean" />
+    </setting>
+    <setting propertyKey="@Properties.notifySystem" title="@Strings.NotifySystem">
+        <settingConfig type="boolean" />
+    </setting>
+</settings>

@@ -20,8 +20,12 @@ Checked from a background job (requested every 5 min; Garmin schedules it loosel
 | Resting heart rate | Once a morning, only when notably better/worse than your 14-day baseline |
 | Body Battery low | Under 15%, 09:00-22:00, once a day (cursed) |
 | Sedentary | Move bar maxed, 09:00-22:00, once a day (cursed) |
-| Step goal missed | After 21:00 (cursed) |
+| Step goal missed | After 21:00 (cursed). There is no floors-goal-missed event. |
 | Nothing achieved today | After 22:00, if no real achievement was announced that day (cursed) |
+| Trial, credit, or key message | At most once a day, outside quiet hours, when the server has something to say |
+
+Each of those, including completed workouts, has its own on/off switch. They default to on.
+See [Choosing which announcements you get](#choosing-which-announcements-you-get).
 
 **Exact workout kind:** while a recording is running, each background tick saves the recording's profile
 (name, sport, sub-sport; `source/ProfileCapture.mc`) and stays completely silent: no notifications, no
@@ -49,8 +53,8 @@ There are two build flavours:
 
 | Build | Jungle | What's in it |
 |---|---|---|
-| **User** (default, what setup makes) | `monkey.jungle` | Everything except `(:dev)` code. MENU opens the Unlock screen, there's no settings entry, no test-trigger polling. Server settings and notices are polled every 3 h via `GET /day-settings`. |
-| **Developer** | `"monkey.jungle;dev.jungle"` | Adds the diagnostics screen (MENU), the fake-achievement injector, remote test-trigger polling every cycle, and the settings entries in `resources-dev/`. Drops the `(:user)` stand-ins. |
+| **User** (default, what setup makes) | `monkey.jungle` | Everything except `(:dev)` code. MENU opens the Unlock screen. No server-URL settings and no test-trigger polling. Notification toggles are in `resources-user/`. Server timing and notices are polled every 3 h via `GET /day-settings`. |
+| **Developer** | `"monkey.jungle;dev.jungle"` | Adds the diagnostics screen (MENU), the fake-achievement injector, remote test-trigger polling every cycle, and the settings entries in `resources-dev/` (server URL, shared key, and the same notification toggles). Drops the `(:user)` stand-ins. |
 
 ```bash
 monkeyc -f monkey.jungle -d <device> -o bin/WatchCrawler.prg -y keys/developer_key.der -w
@@ -98,6 +102,42 @@ a sideloaded watch:
 
 Empty `serverUrl` means fully offline: local `TextBank` only, no network calls, and the Hall of
 Shame shows "NOT SET UP: RUN SETUP".
+
+## Choosing which announcements you get
+
+The store build's Garmin Connect settings screen has one switch per announcement, all on by
+default, so an update keeps the current behaviour:
+
+| Switch | What it silences |
+|---|---|
+| Steps goal reached | Hitting today's step goal |
+| Steps goal missed | The evening roast for missing the step goal |
+| Floors goal reached | Hitting today's floors goal |
+| Completed workouts | Any finished activity |
+| Unusual resting heart rate | The morning resting-heart-rate announcement |
+| Low Body Battery | Body Battery under 15% |
+| Sitting still (move bar full) | The move bar maxing out |
+| Nothing achieved today | The evening "nothing today" roast |
+| Trial, credit, and key messages | The once-a-day system message |
+
+A switch that is off is not queued, not shown, and not sent to the server for an AI line.
+Quiet hours, the daily cap, and the evening hours still come from the server (`GET /day-settings`);
+these switches do not change those.
+
+Where to find them: Garmin Connect Mobile, the watch, **WatchCrawler**, **Settings**. That screen
+exists for an install from the Connect IQ Store. A sideloaded build shows "No settings" there, and
+the switches stay on. The server URL and shared key stay baked into the store build and are
+left off this screen.
+
+Open the watch app once after changing a switch. The background job cannot read Garmin's settings
+store reliably, so the app copies them into its own storage when it opens (and immediately, if it
+is already open when they sync). Until that happens the previous choice stays in effect.
+
+Hitting the step or floors goal still counts as a real achievement when that announcement is off,
+so it does not turn into a "nothing today" roast. A workout whose switch is off is not looked up
+at all (that history walk is the heavy part of the background job), so "nothing today" can still
+fire on a day when the only win was a silenced workout. Turn that roast off too if you do not want
+it. The diagnostics injector and the developer test trigger ignore the switches.
 
 ## Store (hosted) build
 

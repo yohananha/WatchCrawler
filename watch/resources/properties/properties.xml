@@ -1,8 +1,24 @@
 <properties xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
     <!-- Empty by default: AchievementResolver treats a blank serverUrl as
-         "no server configured" and falls back to the local TextBank. Set
-         both via Garmin Connect Mobile > device > Achievements > Settings,
-         or in the simulator via its own Settings editor. -->
+         "no server configured" and falls back to the local TextBank. A
+         personal or store build bakes real values in (tools/build_personal.sh).
+         A developer build sets them in the simulator settings editor.
+         They are not on the store notification-settings screen. -->
     <property id="serverUrl" type="string"></property>
     <property id="sharedKey" type="string"></property>
+
+    <!-- Which announcements may fire. Default true, so installing this build
+         does not change what the watch already says. The background job reads
+         these from Storage (Config mirrors them); it cannot read Properties
+         reliably. Titles live in strings.xml. There is no "floors goal missed"
+         event: goal_missed is the step goal only. -->
+    <property id="notifyActivity" type="boolean">true</property>
+    <property id="notifyStepsReached" type="boolean">true</property>
+    <property id="notifyStepsMissed" type="boolean">true</property>
+    <property id="notifyFloorsReached" type="boolean">true</property>
+    <property id="notifyRestingHr" type="boolean">true</property>
+    <property id="notifyBodyBattery" type="boolean">true</property>
+    <property id="notifySedentary" type="boolean">true</property>
+    <property id="notifyNothingToday" type="boolean">true</property>
+    <property id="notifySystem" type="boolean">true</property>
 </properties>

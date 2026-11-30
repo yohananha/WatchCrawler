@@ -50,6 +50,10 @@ class BackgroundService extends System.ServiceDelegate {
             Background.exit(false);
             return;
         }
+        // A held event whose kind was turned off must not be retried: the
+        // retry would queue it, notify, or call the server. Drop it and keep
+        // detecting. Developer test triggers do not come through here.
+        dropMutedHold(STRANDED, "stranded");
         var stranded = Application.Storage.getValue(STRANDED);
         if (stranded instanceof Dictionary) {
             // One try only: cleared BEFORE showing it. An event whose showing itself kills the
@@ -67,6 +71,7 @@ class BackgroundService extends System.ServiceDelegate {
             }
         }
 
+        dropMutedHold(DEFERRED, "deferred");
         var deferred = Application.Storage.getValue(DEFERRED);
         if (deferred instanceof Dictionary && deferred["core"] instanceof Dictionary) {
             var age = Time.now().value() - (deferred["since"] as Number);
@@ -104,11 +109,14 @@ class BackgroundService extends System.ServiceDelegate {
             return;
         }
         // Nothing happened: a good moment for a pending system message (API credit, refused key).
-        var notice = SystemNotice.takeDue();
-        if (notice != null) {
-            BgStatus.mark("system notice -> notifying");
-            onResolved(notice as Dictionary);
-            return;
+        // takeDue marks it shown, so do not call it when this announcement is off.
+        if (Config.notifyOn("notifySystem")) {
+            var notice = SystemNotice.takeDue();
+            if (notice != null) {
+                BgStatus.mark("system notice -> notifying");
+                onResolved(notice as Dictionary);
+                return;
+            }
         }
         BgStatus.mark("done: no new activity");
         Background.exit(false);
@@ -116,6 +124,11 @@ class BackgroundService extends System.ServiceDelegate {
 
     // Saved first, so a run that dies waiting on the server doesn't lose the event.
     private function resolveSaved(core as Dictionary, canDefer as Boolean) as Void {
+        if (!Config.allows(core)) {
+            BgStatus.mark("done: notification off for this event");
+            Background.exit(false);
+            return;
+        }
         Application.Storage.setValue(STRANDED, core);
         AchievementResolver.get().resolve(core, method(:onResolved), canDefer ? method(:onDeferred) : null);
     }
@@ -156,6 +169,12 @@ class BackgroundService extends System.ServiceDelegate {
     function onResolved(achievement as Dictionary) as Void {
         Application.Storage.deleteValue(STRANDED);
         Application.Storage.deleteValue(DEFERRED);
+        // Test triggers are an explicit developer action and ignore the toggles.
+        if (!_isTest && !Config.allows(achievement)) {
+            BgStatus.mark("done: notification off for this event");
+            Background.exit(false);
+            return;
+        }
         if (!achievement.hasKey("eventType")) {
             DayEvents.noteAchievement(); // the idle roast itself doesn't count as an achievement
         }
@@ -180,5 +199,26 @@ class BackgroundService extends System.ServiceDelegate {
         var result = Notifier.notifyAchievement(achievement);
         BgStatus.mark("done: notified (" + result + ")");
         Background.exit(true);
+    }
+
+    // STRANDED is the core itself. DEFERRED is {"core": ..., "since": ...}.
+    private function dropMutedHold(key as String, label as String) as Void {
+        var saved = Application.Storage.getValue(key);
+        if (!(saved instanceof Dictionary)) {
+            return;
+        }
+        var core = saved as Dictionary;
+        if (key.equals(DEFERRED)) {
+            var inner = core["core"];
+            if (!(inner instanceof Dictionary)) {
+                return;
+            }
+            core = inner as Dictionary;
+        }
+        if (Config.allows(core)) {
+            return;
+        }
+        Application.Storage.deleteValue(key);
+        BgStatus.mark(label + " event dropped (notification off)");
     }
 }
