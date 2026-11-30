@@ -1,12 +1,13 @@
 namespace GarminAchievements;
 
 /// <summary>The page a user opens on their phone after the watch says "Out of Mana": type the code from the
-/// watch (and a coupon, if they have one), see the price, pay with PayPal (or redeem a free coupon).
-/// Plain HTML + the PayPal JS SDK; the server does the create/capture calls (see Program.cs /unlock/*).</summary>
+/// watch (and a coupon, if they have one), see the price, then pay at the selected checkout (Polar or Lemon
+/// Squeezy) or with PayPal, or redeem a free coupon. Plain HTML; the server does the payment calls.</summary>
 public static class UnlockPage
 {
-    public static string Html(HostedSettings s, string? paypalClientId, bool lemonSqueezy = false) => Template
-        .Replace("{{LEMON}}", lemonSqueezy ? "true" : "false")
+    public static string Html(HostedSettings s, string? paypalClientId, bool hostedCheckout = false, string merchant = "Lemon Squeezy") => Template
+        .Replace("{{CHECKOUT}}", hostedCheckout ? "true" : "false")
+        .Replace("{{MERCHANT}}", merchant)
         .Replace("{{PRICE}}", s.PriceUsd.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))
         .Replace("{{YEARS}}", s.LicenseYears.ToString())
         .Replace("{{PER_DAY}}", s.AiPerDay.ToString())
@@ -67,7 +68,7 @@ public static class UnlockPage
         <a href="/privacy">Privacy</a></footer>
 
         <script>
-          var LEMON = {{LEMON}};
+          var CHECKOUT = {{CHECKOUT}};
           var state = { code: null, coupon: null, price: null };
           function el(id) { return document.getElementById(id); }
           function say(text, cls) { var s = el('status'); s.textContent = text; s.className = cls || ''; }
@@ -90,11 +91,11 @@ public static class UnlockPage
               say(d.status, d.licensed ? 'ok' : '');
               // Already unlocked: the status says so, and paying again extends it (the button stays).
               if (d.price === 0) { el('redeem').hidden = false; return; }
-              if (LEMON) {
+              if (CHECKOUT) {
                 if (!d.checkoutUrl) { say('Payments are not configured on this server.', 'err'); return; }
                 var a = el('buy'); a.href = d.checkoutUrl; a.hidden = false;
                 if (!d.licensed)
-                  say('Pay by card or PayPal on the next page (secure checkout by Lemon Squeezy). Your watch unlocks within a few hours of paying.');
+                  say('Pay on the next page (secure checkout by {{MERCHANT}}). Your watch unlocks within a few hours of paying.');
                 return;
               }
               if (!window.paypal) { say('Payments are not configured on this server.', 'err'); return; }

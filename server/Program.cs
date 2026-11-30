@@ -100,6 +100,11 @@ var usage = app.Services.GetRequiredService<UsageTracker>();
 var store = hosted.Enabled ? app.Services.GetRequiredService<LicenseStore>() : null;
 var paypal = hosted.Enabled ? app.Services.GetService<PayPalClient>() : null;
 var lemon = hosted.Enabled ? LemonSqueezy.Settings.FromEnvironment(Environment.GetEnvironmentVariable) : null;
+var polar = hosted.Enabled ? Polar.Settings.FromEnvironment(Environment.GetEnvironmentVariable) : null;
+// Unset PAYMENT_PROVIDER keeps Lemon Squeezy while that pair is configured, so a deploy of this
+// build does not move the live checkout. PAYMENT_PROVIDER=polar is the switch.
+var checkout = StartupConfig.ResolveCheckout(Environment.GetEnvironmentVariable);
+var merchant = StartupConfig.MerchantName(checkout);
 // A "-latest" model alias: look it up now, so the startup log says which model is in use.
 if (settings.Providers.TryGetValue(settings.ActiveProvider, out var active) && active.Kind == "anthropic"
     && ModelResolver.IsLatestAlias(active.Model) && !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(active.ApiKeyEnv)))
@@ -216,13 +221,13 @@ var dayEventSettings = DayEventSettings.FromEnvironment();
 
 app.MapGet("/health", () => Results.Ok("ok"));
 
-// The public pages: privacy policy (the store listing links to it), terms and refunds (Lemon Squeezy wants them),
-// and in hosted mode the product page at /. Images for them are served from wwwroot/img.
+// The public pages: privacy policy (the store listing links to it), terms and refunds, and in hosted mode
+// the product page at /. The payment paragraph names whichever checkout is selected. Images are in wwwroot/img.
 app.UseStaticFiles();
 var contact = Site.ContactFromEnvironment();
-app.MapGet("/privacy", () => Results.Content(PrivacyPage.Html(hosted, contact), "text/html"));
-app.MapGet("/terms", () => Results.Content(LegalPages.Terms(hosted, contact), "text/html"));
-app.MapGet("/refunds", () => Results.Content(LegalPages.Refunds(hosted, contact), "text/html"));
+app.MapGet("/privacy", () => Results.Content(PrivacyPage.Html(hosted, contact, merchant), "text/html"));
+app.MapGet("/terms", () => Results.Content(LegalPages.Terms(hosted, contact, merchant), "text/html"));
+app.MapGet("/refunds", () => Results.Content(LegalPages.Refunds(hosted, contact, merchant), "text/html"));
 
 // Spend so far and credit left, for `setup --usage` / --topup and curious users (admin-only when hosted).
 app.MapGet("/usage", () => Results.Ok(usage.Snapshot()));
@@ -286,7 +291,7 @@ static IResult TriggerDisabled() =>
 // show the product page instead.
 var kindOptions = string.Join("", TestTrigger.Kinds.Select(k => $"<option value=\"{k.Key}\">{k.Value}</option>"));
 var storeUrl = Environment.GetEnvironmentVariable("CONNECTIQ_URL");
-app.MapGet("/", () => hosted.Enabled ? Results.Content(LandingPage.Html(hosted, contact, storeUrl), "text/html") : Results.Content(("""
+app.MapGet("/", () => hosted.Enabled ? Results.Content(LandingPage.Html(hosted, contact, storeUrl, merchant), "text/html") : Results.Content(("""
     <!doctype html>
     <html>
     <head><meta charset="utf-8"><title>WatchCrawler</title></head>
@@ -401,7 +406,9 @@ app.MapPost("/achievement", async (
 
 if (store is not null)
 {
-    app.MapGet("/unlock", () => Results.Content(UnlockPage.Html(hosted, paypal?.ClientId, lemon is not null), "text/html"));
+    app.MapGet("/unlock", () => Results.Content(
+        UnlockPage.Html(hosted, paypal?.ClientId, checkout is CheckoutProvider.LemonSqueezy or CheckoutProvider.Polar, merchant),
+        "text/html"));
 
     // Lemon Squeezy (merchant of record) tells us an order was paid. Signed with the webhook secret; the watch
     // code rides along as custom data from the checkout link. Idempotent per order id.
@@ -455,6 +462,73 @@ if (store is not null)
         return Results.Ok(new { licensedUntil = licensed.LicensedUntil?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) });
     });
 
+    // Polar tells us an order was paid. The watch code comes back as metadata.reference_id. Kept registered
+    // whenever the Polar secret is set, including while checkout is still Lemon Squeezy, so a Polar test
+    // endpoint can be pointed here before PAYMENT_PROVIDER=polar. Idempotent per Polar order id.
+    app.MapPost("/webhook/polar", async (HttpContext ctx, ILogger<Program> log) =>
+    {
+        if (polar is null) return Results.StatusCode(404);
+        using var reader = new StreamReader(ctx.Request.Body);
+        var body = await reader.ReadToEndAsync();
+        if (!Polar.VerifySignature(body,
+                ctx.Request.Headers["webhook-id"].FirstOrDefault(),
+                ctx.Request.Headers["webhook-timestamp"].FirstOrDefault(),
+                ctx.Request.Headers["webhook-signature"].FirstOrDefault(),
+                polar.WebhookSecret))
+        {
+            reporter.Report("polar bad signature", $"{body.Length} bytes from {ctx.Connection.RemoteIpAddress}", priority: 4, tags: "moneybag");
+            return Results.Json(new { error = "Bad signature." }, statusCode: 403);
+        }
+        var order = Polar.Parse(body);
+        if (order is null) return Results.Json(new { error = "Unreadable payload." }, statusCode: 400);
+        if (order.EventName == "order.refunded")
+        {
+            // Full refund (status refunded) takes back the years that order bought. A partial refund
+            // (status partially_refunded) keeps them. Polar sends order.refunded for both.
+            if (order.Status != "refunded")
+            {
+                reporter.Report("partial refund", $"Polar order {order.OrderId} is {order.Status}; licence kept.", priority: 3, tags: "moneybag");
+                return Results.Ok(new { ignored = order.Status });
+            }
+            var refunded = store.RefundOrder($"polar:{order.OrderId}", DateTimeOffset.UtcNow, hosted.LicenseYears);
+            reporter.Report("refund", refunded is null
+                ? $"Polar order {order.OrderId} refunded; nothing to take back (unknown, unpaid or already refunded)."
+                : $"Polar order {order.OrderId} refunded; {refunded.Code} is now " +
+                  (refunded.LicensedUntil is { } left ? $"licensed until {left:yyyy-MM-dd}." : "unlicensed."),
+                priority: 3, tags: "moneybag");
+            return Results.Ok(new { code = refunded?.Code, licensedUntil = refunded?.LicensedUntil?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) });
+        }
+        if (order.EventName != "order.paid") return Results.Ok(new { ignored = order.EventName });
+        if (order.Status != "paid")
+        {
+            log.LogInformation("Polar order {Order} is {Status}; waiting", order.OrderId, order.Status);
+            return Results.Ok(new { ignored = order.Status });
+        }
+        if (polar.ProductId is { Length: > 0 } expected
+            && !string.Equals(order.ProductId, expected, StringComparison.OrdinalIgnoreCase))
+        {
+            reporter.Report("sale for other product", $"Polar order {order.OrderId} is product '{order.ProductId}', not {expected}.", priority: 3, tags: "moneybag");
+            return Results.Ok(new { ignored = "other product" });
+        }
+        var device = order.Code is null ? null : store.ByCode(order.Code);
+        if (device is null)
+        {
+            reporter.Report("sale without code", $"Polar order {order.OrderId} ({Money(order)}, {order.Email}) has no known watch code '{order.Code}'.", priority: 4, tags: "moneybag");
+            return Results.Ok(new { warning = "unknown code" });
+        }
+        var orderId = $"polar:{order.OrderId}";
+        var now = DateTimeOffset.UtcNow;
+        store.CreateOrder(orderId, device.Id, device.Code, order.TotalAmount, null, now);
+        var licensed = store.Fulfil(orderId, now, hosted.LicenseYears);
+        reporter.Report("sale", $"{Money(order)} unlock for {device.Code}, licensed until {licensed.LicensedUntil:yyyy-MM-dd}.", priority: 2, tags: "moneybag");
+        return Results.Ok(new { licensedUntil = licensed.LicensedUntil?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) });
+
+        static string Money(Polar.WebhookOrder order) =>
+            order.Currency is null || order.Currency.Equals("usd", StringComparison.OrdinalIgnoreCase)
+                ? $"${order.TotalAmount:0.00}"
+                : $"{order.TotalAmount:0.00} {order.Currency}";
+    });
+
     // What would this code pay? Also tells a user who already paid that they are fine.
     app.MapGet("/unlock/price", (string? code, string? coupon) =>
     {
@@ -462,22 +536,29 @@ if (store is not null)
         if (device is null) return Results.Json(new { error = "Unknown code. Check the code on your watch (open WatchCrawler, press MENU)." }, statusCode: 404);
         var now = DateTimeOffset.UtcNow;
         var c = store.UsableCoupon(coupon, now);
-        // With Lemon Squeezy, our coupons table only does free (100%) unlocks; any other code is one of
-        // THEIR discount codes and goes through to the checkout, where they validate it.
-        var lsDiscount = lemon is not null && !string.IsNullOrWhiteSpace(coupon) && (c is null || c.PercentOff < 100) ? coupon!.Trim() : null;
-        if (!string.IsNullOrWhiteSpace(coupon) && c is null && lemon is null)
+        // Hosted checkout (Polar or Lemon Squeezy): our coupons table only does free (100%) unlocks. Any other
+        // code is one of their discount codes and is passed through, where they validate it.
+        var hostedCheckout = checkout is CheckoutProvider.LemonSqueezy or CheckoutProvider.Polar;
+        var atCheckout = hostedCheckout && !string.IsNullOrWhiteSpace(coupon) && (c is null || c.PercentOff < 100) ? coupon!.Trim() : null;
+        if (!string.IsNullOrWhiteSpace(coupon) && c is null && !hostedCheckout)
             return Results.Json(new { error = "That coupon is not valid (unknown, expired or used up)." }, statusCode: 400);
         var ent = Licensing.Check(device, hosted, now);
         var licensed = device.LicensedUntil is { } u && u > now;
         var status = licensed ? $"Already unlocked until {device.LicensedUntil:yyyy-MM-dd}. Paying again adds {hosted.LicenseYears} more years."
             : ent.State == Entitlement.Expired ? "Trial over: unlock to restore AI narration."
             : $"On trial, {ent.DaysLeft} day(s) left. Unlock now and the {hosted.LicenseYears} years start today.";
-        var price = lsDiscount is not null ? Licensing.Price(hosted, null) : Licensing.Price(hosted, c);
+        var price = atCheckout is not null ? Licensing.Price(hosted, null) : Licensing.Price(hosted, c);
+        string? checkoutUrl = price <= 0 ? null : checkout switch
+        {
+            CheckoutProvider.LemonSqueezy when lemon is not null => LemonSqueezy.CheckoutUrl(lemon.CheckoutUrl, device.Code, atCheckout),
+            CheckoutProvider.Polar when polar is not null => Polar.CheckoutUrl(polar.CheckoutUrl, device.Code, atCheckout),
+            _ => null,
+        };
         return Results.Ok(new
         {
-            code = device.Code, listPrice = Licensing.Price(hosted, null), price, coupon = lsDiscount is null ? c?.Code : null, licensed, status,
-            checkoutUrl = lemon is null || price <= 0 ? null : LemonSqueezy.CheckoutUrl(lemon.CheckoutUrl, device.Code, lsDiscount),
-            discountAtCheckout = lsDiscount,
+            code = device.Code, listPrice = Licensing.Price(hosted, null), price, coupon = atCheckout is null ? c?.Code : null, licensed, status,
+            checkoutUrl,
+            discountAtCheckout = atCheckout,
         });
     });
 

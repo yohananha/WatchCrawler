@@ -5,12 +5,13 @@ namespace GarminAchievements;
 /// The contact comes from <see cref="Site.ContactFromEnvironment"/>.</summary>
 public static class PrivacyPage
 {
-    public const string Updated = "2026-10-02";
+    public const string Updated = "2026-11-30";
 
-    public static string Html(HostedSettings s, string? contact) => Template
+    public static string Html(HostedSettings s, string? contact, string merchant = "Lemon Squeezy") => Template
         .Replace("{{UPDATED}}", Updated)
+        .Replace("{{MERCHANT}}", System.Net.WebUtility.HtmlEncode(merchant))
         .Replace("{{CONTACT}}", Site.ContactHtml(contact))
-        .Replace("{{FOOTER}}", Site.Footer(contact))
+        .Replace("{{FOOTER}}", Site.Footer(contact, merchant))
         .Replace("{{TRIAL_DAYS}}", s.TrialDays.ToString())
         .Replace("{{YEARS}}", s.LicenseYears.ToString());
 
@@ -60,7 +61,7 @@ public static class PrivacyPage
           <li><b>Anthropic</b> (the Claude AI) receives the event details above to write the text. Anthropic does not
           use API data to train its models and deletes it after a limited retention period under its commercial
           terms. It never receives your device identifier.</li>
-          <li><b>Lemon Squeezy</b> handles the purchase if you unlock the app. Your payment details, name, email and
+          <li><b>{{MERCHANT}}</b> handles the purchase if you unlock the app. Your payment details, name, email and
           address go to them, not to the developer's server; the server only learns that the 6-character code from
           your watch was paid for. Their privacy policy applies to the checkout.</li>
           <li><b>Error reports</b> (what failed, an anonymous install id, the app version; never activity data or
@@ -85,7 +86,7 @@ public static class PrivacyPage
           <li><b>Use it without AI:</b> after the trial, the app keeps working offline with built-in lines.</li>
           <li><b>Delete your data:</b> send the 6-character code shown on your watch (WatchCrawler, MENU) and the
           server-side record for that watch, including its stored achievement texts, is deleted. A purchase record
-          may be kept by Lemon Squeezy as required for tax and accounting.</li>
+          may be kept by {{MERCHANT}} as required for tax and accounting.</li>
           <li><b>Access or correction:</b> ask with your code and you'll get what is stored for that watch.</li>
           <li>If you are in the EU/UK you may also complain to your data protection authority.</li>
         </ul>

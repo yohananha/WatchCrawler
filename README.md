@@ -119,7 +119,7 @@ if it works (or doesn't).
 | `docker-compose.yml` | Run the server locally instead of on Fly.io |
 
 **Store version:** the same code also runs as one shared, developer-paid server with a free trial and
-a one-time PayPal/coupon unlock (`HOSTED=true`). The numbers behind it (cost per user, price) and the
+a one-time Polar unlock (`HOSTED=true`; Lemon Squeezy until `PAYMENT_PROVIDER=polar`, or a coupon). The numbers behind it (cost per user, price) and the
 go-live checklist are in [`docs/distribution.md`](docs/distribution.md); the mechanics in the
 server and watch READMEs.
 
