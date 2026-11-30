@@ -3,15 +3,15 @@ using System.Net;
 namespace GarminAchievements;
 
 /// <summary>The hosted server's home page (GET / when HOSTED=true): what WatchCrawler is, what it costs, and the
-/// legal links Lemon Squeezy's review and buyers expect. Images are in wwwroot/img (copies of docs/store).
+/// legal links buyers and the merchant of record expect. Images are in wwwroot/img (copies of docs/store).
 /// CONNECTIQ_URL (env) is the store listing; until it is set, the page says "coming soon".</summary>
 public static class LandingPage
 {
-    public static string Html(HostedSettings s, string? contact, string? storeUrl) => Template
+    public static string Html(HostedSettings s, string? contact, string? storeUrl, string merchant = "Lemon Squeezy") => Template
         .Replace("{{STORE_CTA}}", string.IsNullOrWhiteSpace(storeUrl)
             ? "<span class=\"soon\">Coming soon to the Garmin Connect IQ Store</span>"
             : $"<a class=\"btn\" href=\"{WebUtility.HtmlEncode(storeUrl.Trim())}\">Get it on Connect IQ</a>")
-        .Replace("{{FOOTER}}", Site.Footer(contact))
+        .Replace("{{FOOTER}}", Site.Footer(contact, merchant))
         .Replace("{{PRICE}}", s.PriceUsd.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))
         .Replace("{{TRIAL_DAYS}}", s.TrialDays.ToString())
         .Replace("{{YEARS}}", s.LicenseYears.ToString())

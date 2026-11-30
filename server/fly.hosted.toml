@@ -4,7 +4,10 @@
 #   fly volumes create trigger_data --size 1 --region iad   (skip if the app already has it)
 #   fly secrets set HOSTED=true ANTHROPIC_API_KEY=... WATCH_SHARED_KEY=... ADMIN_KEY=... \
 #       LEMONSQUEEZY_WEBHOOK_SECRET=...   (the checkout URL is public and sits in [env] below)
-#   (or PAYPAL_CLIENT_ID / PAYPAL_CLIENT_SECRET / PAYPAL_ENV=live instead of the Lemon Squeezy pair)
+#   Switching to Polar (do this only after a product and webhook exist; do not put the Polar URL here):
+#   fly secrets set PAYMENT_PROVIDER=polar POLAR_CHECKOUT_URL=... POLAR_WEBHOOK_SECRET=...
+#   Optional once the product exists: POLAR_PRODUCT_ID=...
+#   Leave PAYMENT_PROVIDER unset to keep this file's Lemon Squeezy checkout. PayPal is not the replacement.
 #   fly deploy --config fly.hosted.toml --image ghcr.io/yohananha/watchcrawler-server:latest
 # WATCH_SHARED_KEY is baked into the public store build, so treat it as public; ADMIN_KEY is not.
 
@@ -33,7 +36,9 @@ primary_region = "iad"
   HOSTED_AI_PER_DAY = "6"
   # Safety valve: past this month's LLM spend every watch gets built-in lines (and you get a report).
   HOSTED_MONTHLY_BUDGET_USD = "150"
-  # The Lemon Squeezy product's public Buy link (the webhook secret is a `fly secret`, not here).
+  # Lemon Squeezy public Buy link. Kept so a deploy without PAYMENT_PROVIDER=polar still checks out
+  # here. The webhook secret is a `fly secret`, not in this file. The Polar checkout URL is not set
+  # here: there is no Polar product yet, and it belongs in POLAR_CHECKOUT_URL when one exists.
   LEMONSQUEEZY_CHECKOUT_URL = "https://watchcrawler.lemonsqueezy.com/checkout/buy/2e8aafe7-44f4-467d-9cf8-eee1ebd2a949"
   # Shown on the home, terms, refunds and privacy pages. CONNECTIQ_URL (the store listing) turns the
   # home page's "coming soon" into a store button once the app is published.

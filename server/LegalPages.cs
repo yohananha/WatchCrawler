@@ -19,11 +19,15 @@ public static class Site
         return contact.Contains('@') ? $"<a href=\"mailto:{safe}\">{safe}</a>" : safe;
     }
 
-    public static string Footer(string? contact) => $"""
+    private static string PaymentsLine(string merchant) => merchant == "PayPal"
+        ? "Payments are processed by PayPal."
+        : $"Payments are processed by {WebUtility.HtmlEncode(merchant)}, our merchant of record.";
+
+    public static string Footer(string? contact, string merchant = "Lemon Squeezy") => $"""
         <footer class="site">
           <nav><a href="/">WatchCrawler</a> · <a href="/terms">Terms</a> · <a href="/refunds">Refunds</a> · <a href="/privacy">Privacy</a> · <a href="/unlock">Unlock</a></nav>
           <p>Contact: {ContactHtml(contact)}</p>
-          <p>Payments are processed by Lemon Squeezy, our merchant of record.</p>
+          <p>{PaymentsLine(merchant)}</p>
         </footer>
         """;
 
@@ -44,15 +48,19 @@ public static class Site
 /// and with the numbers in HostedSettings.</summary>
 public static class LegalPages
 {
-    public const string Updated = "2026-10-07";
+    public const string Updated = "2026-11-30";
     public const int RefundDays = 14;
 
-    public static string Terms(HostedSettings s, string? contact) => Fill(TermsTemplate, s, contact);
-    public static string Refunds(HostedSettings s, string? contact) => Fill(RefundsTemplate, s, contact);
+    public static string Terms(HostedSettings s, string? contact, string merchant = "Lemon Squeezy") => Fill(TermsTemplate, s, contact, merchant);
+    public static string Refunds(HostedSettings s, string? contact, string merchant = "Lemon Squeezy") => Fill(RefundsTemplate, s, contact, merchant);
 
-    private static string Fill(string template, HostedSettings s, string? contact) => template
+    private static string Fill(string template, HostedSettings s, string? contact, string merchant) => template
         .Replace("{{STYLE}}", Site.TextStyle)
-        .Replace("{{FOOTER}}", Site.Footer(contact))
+        .Replace("{{FOOTER}}", Site.Footer(contact, merchant))
+        .Replace("{{PAYMENT}}", merchant == "PayPal"
+            ? "Purchases are processed by PayPal."
+            : $"Purchases are sold and processed by {WebUtility.HtmlEncode(merchant)}, our merchant of record, which also handles taxes, receipts and refunds. Their terms apply to the checkout itself.")
+        .Replace("{{MERCHANT}}", WebUtility.HtmlEncode(merchant))
         .Replace("{{CONTACT}}", Site.ContactHtml(contact))
         .Replace("{{UPDATED}}", Updated)
         .Replace("{{REFUND_DAYS}}", RefundDays.ToString())
@@ -95,8 +103,7 @@ public static class LegalPages
         and may occasionally be odd or wrong.</p>
 
         <h2>Payment</h2>
-        <p>Purchases are sold and processed by Lemon Squeezy, our merchant of record, which also handles taxes, receipts
-        and refunds. Their terms apply to the checkout itself.</p>
+        <p>{{PAYMENT}}</p>
 
         <h2>Refunds</h2>
         <p>Refunds are available within {{REFUND_DAYS}} days of purchase, no questions asked. See the
@@ -147,10 +154,10 @@ public static class LegalPages
 
         <h2>How to ask</h2>
         <ul>
-          <li>Reply to your Lemon Squeezy receipt email, or</li>
+          <li>Reply to your {{MERCHANT}} receipt email, or</li>
           <li>write to {{CONTACT}} with your order number or the 6-character code shown on your watch.</li>
         </ul>
-        <p>The refund goes back to your original payment method through Lemon Squeezy, usually within 5-10 business
+        <p>The refund goes back to your original payment method through {{MERCHANT}}, usually within 5-10 business
         days depending on your bank. When the refund goes through, the years that purchase added are taken back; if it was your
         first unlock, the app goes back to its built-in lines.</p>
 

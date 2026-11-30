@@ -20,11 +20,11 @@ payment for apps in the store, so instead:
 
 - the app is **free in the store**;
 - the server runs the **trial and the licence** (it needs to know every watch anyway);
-- the unlock is sold through **Lemon Squeezy** as merchant of record: they run the checkout (card or
-  PayPal), collect VAT/sales tax worldwide, handle refunds and disputes, and pay you out to a personal
-  PayPal or bank account. 5% + $0.50 per sale, no yearly fee, no business account, nothing to file.
-  (PayPal Checkout is wired in as an alternative; it's ~1.5 points cheaper but makes *you* the seller:
-  business account, tax, $20 chargebacks.)
+- the unlock is sold through a merchant of record. **Polar** is the replacement (organization
+  WatchCrawler). **Lemon Squeezy** is still the live checkout until `PAYMENT_PROVIDER=polar`, because
+  Lemon Squeezy stops processing on 31 March 2027 and no Polar product exists yet. PayPal Checkout
+  stays wired as an alternative and is not the replacement: it makes *you* the seller (business
+  account, tax, chargebacks).
 
 ## Business model
 
@@ -65,6 +65,13 @@ Fixed costs, about **$60/year** (≈ $180 over 3 years): one always-on Fly machi
 
 ## What a sale nets
 
+The table is the current Lemon Squeezy rate, 5% + $0.50 (PayPal Checkout in brackets). Polar's public
+Starter plan, which is what an organization created on or after 27 May 2026 starts on, is the same
+5% + 50¢, plus 1.5% when the card was issued outside the US. Fees are on the total the customer pays,
+tax included, and are not returned on a refund. Which plan this organization is actually on is on the
+Polar billing page; this file does not assume Early Member (4% + 40¢, only for organizations created
+before that date).
+
 Lemon Squeezy (5% + $0.50; PayPal Checkout in brackets for comparison):
 
 | Price | Net |
@@ -92,13 +99,20 @@ calls per day with the estimates (`GET /admin/stats`).
 
 ## Checklist to go live
 
-- [ ] Lemon Squeezy account (check your country is in their payout list first). One product
-      "WatchCrawler unlock", $7.99, single payment. Copy its **Buy link** → `LEMONSQUEEZY_CHECKOUT_URL`.
-      Settings → Webhooks → add `https://<server>/webhook/lemonsqueezy`, events `order_created` and `order_refunded`, a
-      long random signing secret → `LEMONSQUEEZY_WEBHOOK_SECRET`. Use their **test mode** first: a
-      test order must flip your watch's MENU screen to "MANA RESTORED".
+- [ ] Polar product, still to create (dashboard: watchcrawler). One product "WatchCrawler unlock",
+      $7.99 USD, one-time. Then a Checkout Link for that product. Copy its link URL (not a checkout
+      session URL) → `POLAR_CHECKOUT_URL`. Do not set `reference_id` in the link's own metadata.
+      Settings → Webhooks → URL `https://<server>/webhook/polar`, raw JSON, events `order.paid` and
+      `order.refunded`. Polar generates the secret; copy it → `POLAR_WEBHOOK_SECRET`. Optional, once
+      the product exists: its id → `POLAR_PRODUCT_ID`. Then `PAYMENT_PROVIDER=polar`. Until those are
+      set, leave `PAYMENT_PROVIDER` unset so the live server stays on Lemon Squeezy. A sandbox webhook
+      is not labeled test mode; point it at a server you are willing to license.
+- [ ] Lemon Squeezy stays configured for orders already sold: `LEMONSQUEEZY_CHECKOUT_URL` and
+      `LEMONSQUEEZY_WEBHOOK_SECRET`, events `order_created` and `order_refunded`. The webhook still
+      revokes a full refund after checkout has moved to Polar.
 - [ ] Discounts for friends: 100% = our coupons (`coupon add FRIEND 100 --uses 1`); partial =
-      a discount code in the Lemon Squeezy dashboard (buyers type it in the same coupon box).
+      a discount code in the Polar dashboard (buyers type it in the same coupon box). The Checkout
+      Link has to allow discount codes. Same idea on Lemon Squeezy while that checkout is still live.
 - [ ] Deploy the hosted server (`server/fly.hosted.toml`), `fly secrets set` everything in
       `server/README.md` → Hosted mode. Make sure `min_machines_running = 1`.
 - [ ] Daily backup of `/data/licenses.db` (a `fly ssh console -C "sqlite3 ..."` cron, or
@@ -110,6 +124,7 @@ calls per day with the estimates (`GET /admin/stats`).
       narration; works with built-in lines without it", privacy policy URL.
 - [ ] Privacy policy: activity data → your server → Anthropic (zero retention), history kept 10 lines
       per watch, deletion on request (`DELETE /admin/devices/{code}`).
-- [ ] Refund: in the Lemon Squeezy dashboard; a full refund takes back that order's years automatically
-      (`order_refunded` webhook). By hand: `POST /admin/license {code, revoke:true}`.
+- [ ] Refund: in the Polar dashboard (or Lemon Squeezy, for an order sold there). A full refund takes
+      back that order's years automatically (`order.refunded` with status `refunded`, or Lemon
+      Squeezy `order_refunded`). A partial refund keeps them. By hand: `POST /admin/license {code, revoke:true}`.
 - [ ] Income tax on the payouts.

@@ -16,7 +16,8 @@ business side.
 |---|---|
 | `Program.cs` | API endpoints, shared-key auth, startup checks, compare mode, hosted-mode unlock/admin endpoints |
 | `Hosted.cs` | Hosted mode: settings, trial/licence rules (`Licensing`), the SQLite store of devices, per-device history, coupons, orders |
-| `LemonSqueezy.cs` | Lemon Squeezy checkout link + signed order webhook (the recommended payment provider) |
+| `Polar.cs` | Polar checkout link + signed order webhook (the replacement payment provider) |
+| `LemonSqueezy.cs` | Lemon Squeezy checkout link + signed order webhook (live until `PAYMENT_PROVIDER=polar`) |
 | `PayPal.cs` | PayPal Checkout REST: create and capture an order (alternative) |
 | `UnlockPage.cs` | The `/unlock` page (code + coupon + PayPal button) |
 | `CouponCli.cs` | `dotnet GarminAchievements.dll coupon add|list|del` |
@@ -133,16 +134,23 @@ digest is sent on the first request after 24 hours rather than from a timer. Sta
   due, a `notice`: *Trial Mana Fading* (last `TrialWarnDays` of the trial) or *Out of Mana* (trial
   over / licence expired) with the unlock URL and code.
 - **Unlock:** `GET /unlock` is the page; it calls `GET /unlock/price?code&coupon`, then one of:
-  - **Lemon Squeezy** (recommended; merchant of record, so they collect tax, handle refunds and pay you
-    out; no business account needed): the page links to your product's checkout with the watch code
-    as `checkout[custom][code]`. Their `order_created` webhook, signed with the webhook secret, hits
-    `POST /webhook/lemonsqueezy`; a `paid` order licenses the device whose code is in the custom
-    data, and an `order_refunded` webhook with status `refunded` (a full refund) takes back the years that order added (ending the licence if it was the first
-    unlock); a partial
-    refund only sends you a report. Tick both events on the webhook. A paid order with an unknown code is
-    reported so you can license it by hand.
-  - **PayPal** (alternative): `POST /unlock/order` + `POST /unlock/capture`; the server creates the
-    order at the server's price and verifies the captured amount and status before licensing.
+  - **Polar** (the replacement; merchant of record): selected with `PAYMENT_PROVIDER=polar` once
+    `POLAR_CHECKOUT_URL` and `POLAR_WEBHOOK_SECRET` are set. The page links to the Checkout Link with
+    the watch code as `reference_id` (Polar copies it to `metadata.reference_id` on the order) and, for
+    a partial discount, `discount_code`. Their `order.paid` webhook, signed with the webhook secret,
+    hits `POST /webhook/polar`; a `paid` order licenses the device. `order.refunded` with status
+    `refunded` (a full refund) takes back the years that order added; status `partially_refunded`
+    only sends a report. Tick both events, and use the raw JSON format. Optional `POLAR_PRODUCT_ID`
+    ignores a paid event for a different product. A paid order with an unknown code is reported so you
+    can license it by hand. Amounts are `total_amount` in cents of `currency` (there is no separate
+    USD total). Sandbox deliveries are not marked as test mode in the payload.
+  - **Lemon Squeezy** (still the live checkout while `PAYMENT_PROVIDER` is unset and `LEMONSQUEEZY_*`
+    is set): the page links to the product's checkout with the watch code as `checkout[custom][code]`.
+    `POST /webhook/lemonsqueezy` licenses a `paid` `order_created` and revokes a full `order_refunded`.
+    That webhook stays registered after the Polar switch so a refund of an old order still revokes.
+  - **PayPal** (alternative, not the replacement): `POST /unlock/order` + `POST /unlock/capture`; the
+    server creates the order at the server's price and verifies the captured amount and status before
+    licensing. The unlock page uses it only when it is the selected provider.
   - `POST /unlock/redeem` for a 100% coupon (no payment provider involved).
 
   Licensing adds `HOSTED_LICENSE_YEARS` (3) from the later of now and the current expiry, and is
@@ -150,8 +158,10 @@ digest is sent on the first request after 24 hours rather than from a timer. Sta
 - **Coupons:** percent off (1-100), max uses, optional expiry. A use is counted only when the order is
   fulfilled. Create them with `fly ssh console -C "dotnet GarminAchievements.dll coupon add FRIEND 100 --uses 1 --note Dana"`
   (`coupon list`, `coupon del CODE`) or `POST /admin/coupons {code, percentOff, maxUses, expiresInDays, note}`.
-  With Lemon Squeezy, our coupons are for **free (100%)** unlocks; a partial discount is one of
+  With Polar or Lemon Squeezy, our coupons are for **free (100%)** unlocks; a partial discount is one of
   *their* discount codes (made in their dashboard), which the page passes through to the checkout.
+  On a Polar Checkout Link, "Allow discount codes" has to be on or `discount_code` is ignored. Do not
+  put `reference_id` in the link's saved metadata: Polar keeps that value and drops the one on the URL.
 - **Admin** (`X-Admin-Key: $ADMIN_KEY`): `GET /admin/stats` (devices by state, sales, spend, top
   spenders, plus the usage snapshot; `/usage` is admin-only when hosted), `GET/POST /admin/coupons`,
   `DELETE /admin/coupons/{code}`, `GET /admin/devices/{code}`, `POST /admin/license {code, years}` /
@@ -163,9 +173,12 @@ digest is sent on the first request after 24 hours rather than from a timer. Sta
   what limit spend. `WATCH_SHARED_KEY` is still required (keeps casual scripts out).
 
 Settings: `HOSTED_UNLOCK_URL` (required, shown on the watch), `ADMIN_KEY` (required), `DATA_DIR`
-(required: the database is `DATA_DIR/licenses.db`), one payment provider: `LEMONSQUEEZY_CHECKOUT_URL`
-+ `LEMONSQUEEZY_WEBHOOK_SECRET`, or `PAYPAL_CLIENT_ID` + `PAYPAL_CLIENT_SECRET` (+ `PAYPAL_ENV=sandbox|live`),
-or neither (coupons only). `HOSTED_PRICE_USD` (keep it equal to the product price in the provider),
+(required: the database is `DATA_DIR/licenses.db`). Checkout: `PAYMENT_PROVIDER=polar` plus
+`POLAR_CHECKOUT_URL` + `POLAR_WEBHOOK_SECRET` (optional `POLAR_PRODUCT_ID`); or, until that switch,
+`LEMONSQUEEZY_CHECKOUT_URL` + `LEMONSQUEEZY_WEBHOOK_SECRET`; or `PAYPAL_CLIENT_ID` +
+`PAYPAL_CLIENT_SECRET` (+ `PAYPAL_ENV=sandbox|live`); or neither (coupons only). With
+`PAYMENT_PROVIDER` unset, a configured Lemon Squeezy pair wins over Polar so the live server does not
+move by itself. `HOSTED_PRICE_USD` (keep it equal to the product price in the provider),
 `HOSTED_TRIAL_DAYS`, `HOSTED_LICENSE_YEARS`, `HOSTED_AI_PER_DAY`, `HOSTED_MONTHLY_BUDGET_USD`.
 Deploy with [`fly.hosted.toml`](fly.hosted.toml) (always-on machine, volume). Back up
 `/data/licenses.db` (Fly's daily volume snapshots are the minimum).
