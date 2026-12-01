@@ -39,8 +39,30 @@ class Notifier {
     static function notifyAchievement(a as Dictionary) as String {
         var tierUpper = (a["tier"] as String);
         tierUpper = tierUpper.toUpper();
-        var title = "system_notice".equals(a["eventType"]) ? "SYSTEM MESSAGE" : tierUpper + " ACHIEVEMENT";
-        return notify(title, a["title"] as String, a["text"] as String);
+        var headline = a["title"] as String;
+        // The pop-up only draws the title (it wraps). The subtitle and the body
+        // show when the notification is opened from the list, so the achievement
+        // name has to sit in the title or the pop-up is only "RARE ACHIEVEMENT".
+        var label = "system_notice".equals(a["eventType"]) ? "SYSTEM" : tierUpper;
+        return notify(popupTitle(label, headline), headline, a["text"] as String);
+    }
+
+    // "RARE: Outran Your Excuses". Names are already capped at 26 characters,
+    // so the longest real title is "LEGENDARY: " plus that name. Garmin's
+    // showNotification docs publish no length limit; the only limit in this
+    // app is the 255-byte wake prompt, and this line stays under it.
+    private static const POPUP_TITLE_MAX = 64;
+
+    private static function popupTitle(label as String, headline as String) as String {
+        var prefix = label + ": ";
+        var room = POPUP_TITLE_MAX - prefix.length();
+        if (room < 4) {
+            return label;
+        }
+        if (headline.length() > room) {
+            headline = (headline.substring(0, room - 3) as String) + "...";
+        }
+        return prefix + headline;
     }
 
     private static function notifyViaNotifications(title as String, subtitle as String, body as String) as String {
