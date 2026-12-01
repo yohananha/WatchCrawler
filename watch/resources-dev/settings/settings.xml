@@ -1,8 +1,41 @@
 <settings xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://developer.garmin.com/downloads/connect-iq/resources.xsd">
+    <!-- Developer builds only (dev.jungle). The server fields stay off the
+         store screen: a store build bakes the hosted URL and key, and Config
+         prefers those baked strings, so showing them here would not change
+         the server and would put the key on the phone. The notification
+         toggles match resources-user/settings/settings.xml so the simulator
+         can turn one off. -->
     <setting propertyKey="@Properties.serverUrl" title="@Strings.SettingServerUrl">
         <settingConfig type="alphaNumeric" />
     </setting>
     <setting propertyKey="@Properties.sharedKey" title="@Strings.SettingSharedKey">
         <settingConfig type="alphaNumeric" />
+    </setting>
+    <setting propertyKey="@Properties.notifyStepsReached" title="@Strings.NotifyStepsReached">
+        <settingConfig type="boolean" />
+    </setting>
+    <setting propertyKey="@Properties.notifyStepsMissed" title="@Strings.NotifyStepsMissed">
+        <settingConfig type="boolean" />
+    </setting>
+    <setting propertyKey="@Properties.notifyFloorsReached" title="@Strings.NotifyFloorsReached">
+        <settingConfig type="boolean" />
+    </setting>
+    <setting propertyKey="@Properties.notifyActivity" title="@Strings.NotifyActivity">
+        <settingConfig type="boolean" />
+    </setting>
+    <setting propertyKey="@Properties.notifyRestingHr" title="@Strings.NotifyRestingHr">
+        <settingConfig type="boolean" />
+    </setting>
+    <setting propertyKey="@Properties.notifyBodyBattery" title="@Strings.NotifyBodyBattery">
+        <settingConfig type="boolean" />
+    </setting>
+    <setting propertyKey="@Properties.notifySedentary" title="@Strings.NotifySedentary">
+        <settingConfig type="boolean" />
+    </setting>
+    <setting propertyKey="@Properties.notifyNothingToday" title="@Strings.NotifyNothingToday">
+        <settingConfig type="boolean" />
+    </setting>
+    <setting propertyKey="@Properties.notifySystem" title="@Strings.NotifySystem">
+        <settingConfig type="boolean" />
     </setting>
 </settings>

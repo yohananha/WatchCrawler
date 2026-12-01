@@ -35,6 +35,11 @@ class AchievementApp extends Application.AppBase {
     function onStop(state as Dictionary?) as Void {
     }
 
+    // Garmin Connect synced new settings while this app was open.
+    function onSettingsChanged() as Void {
+        Config.mirrorToStorage();
+    }
+
     function getInitialView() as [Views] or [Views, InputDelegates] {
         // Garmin's Notifications sample registers here (foreground only);
         // the watch may not offer a notification's actions until the app has

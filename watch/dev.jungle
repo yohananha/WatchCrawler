@@ -1,7 +1,10 @@
 # Developer / inner-test builds, layered on top of monkey.jungle:
 #   monkeyc -f "monkey.jungle;dev.jungle" ...   (or: tools/build_personal.sh --dev <device>)
 # Keeps the (:dev) code (diagnostics screen via MENU, fake-achievement
-# injector, remote test trigger polling) and the settings entries, and drops
+# injector, remote test trigger polling) and the developer settings screen
+# (server URL, shared key, and the same notification toggles), and drops
 # the (:user) stand-ins used by the user build instead.
+# Replaces monkey.jungle's resource path so resources-user/settings/settings.xml
+# is not compiled in alongside this one (the compiler accepts a single settings file).
 base.excludeAnnotations = user
 base.resourcePath = resources;resources-dev

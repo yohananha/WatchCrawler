@@ -9,8 +9,11 @@ import Toybox.UserProfile;
 // Non-activity events, checked from the background tick after real activity
 // detection. At most one fires per tick and each type at most once a day.
 // All are gated by quiet hours and a daily cap (every announced achievement
-// counts toward the cap, see noteSent). Only REAL achievements (activities,
+// counts toward the cap, see noteSent), and by the per-event toggles in
+// Config (a missing toggle means on). Only REAL achievements (activities,
 // goals reached) suppress the "nothing today" roast - see noteAchievement.
+// A reached step or floor goal still counts as that win when its own
+// announcement is switched off.
 //
 //   steps_goal / floors_goal   reached today (rare tier, good news)
 //   resting_hr                 morning, vs your own 14-day baseline; only when
@@ -73,7 +76,9 @@ class DayEvents {
     }
 
     // Returns a core event for the first event that qualifies right now (and
-    // marks it as sent for today), else null.
+    // marks it as sent for today), else null. A kind that is switched off is
+    // not returned and not marked sent. A reached step or floor goal is still
+    // recorded as a real win when its announcement is off.
     static function checkForDayEvent() as Dictionary? {
         var hour = Gregorian.info(Time.now(), Time.FORMAT_SHORT).hour;
         var day = today();
@@ -82,13 +87,18 @@ class DayEvents {
         }
         var info = safeInfo();
 
+        // Steps and floors reached still record a real win when their
+        // announcement is off (see those functions), so "nothing today"
+        // does not fire just because the goal notification was silenced.
+        // The other checks are skipped entirely when off, and are not marked
+        // sent, so turning one back on later the same day can still fire it.
         var core = stepsGoalReached(day, info);
         if (core == null) { core = floorsGoalReached(day, info); }
-        if (core == null) { core = restingHr(hour, day); }
-        if (core == null) { core = batteryLow(hour, day); }
-        if (core == null) { core = sedentary(hour, day, info); }
-        if (core == null) { core = goalMissed(hour, day, info); }
-        if (core == null) { core = idleDay(hour, day); }
+        if (core == null && Config.notifyOn("notifyRestingHr")) { core = restingHr(hour, day); }
+        if (core == null && Config.notifyOn("notifyBodyBattery")) { core = batteryLow(hour, day); }
+        if (core == null && Config.notifyOn("notifySedentary")) { core = sedentary(hour, day, info); }
+        if (core == null && Config.notifyOn("notifyStepsMissed")) { core = goalMissed(hour, day, info); }
+        if (core == null && Config.notifyOn("notifyNothingToday")) { core = idleDay(hour, day); }
         return core;
     }
 
@@ -100,6 +110,9 @@ class DayEvents {
             return null;
         }
         noteAchievement(); // a real win: no "nothing today" roast later
+        if (!Config.notifyOn("notifyStepsReached")) {
+            return null; // not marked sent, so it can still be announced if turned back on
+        }
         return mark("steps_goal", day, buildStepsGoal(info));
     }
 
@@ -110,6 +123,9 @@ class DayEvents {
             return null;
         }
         noteAchievement();
+        if (!Config.notifyOn("notifyFloorsReached")) {
+            return null;
+        }
         return mark("floors_goal", day, buildFloorsGoal(info));
     }
 

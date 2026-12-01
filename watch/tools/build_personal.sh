@@ -111,7 +111,10 @@ fi
 # ---- copy the project and bake in the values ------------------------------
 rm -rf "$BUILD_DIR"
 mkdir -p "$BUILD_DIR"
-cp -r "$WATCH_DIR"/{manifest.xml,monkey.jungle,dev.jungle,resources,resources-dev,source,keys} "$BUILD_DIR/"
+# resources-user is the store/user notification settings screen. The Python
+# below only fills serverUrl/sharedKey; it must keep matching those two
+# property lines exactly. Do not put secrets in any other resource.
+cp -r "$WATCH_DIR"/{manifest.xml,monkey.jungle,dev.jungle,resources,resources-dev,resources-user,source,keys} "$BUILD_DIR/"
 
 PROPS="$BUILD_DIR/resources/properties/properties.xml"
 "$PYTHON" - "$PROPS" "$WATCHCRAWLER_SERVER_URL" "$WATCHCRAWLER_SHARED_KEY" << 'PYEOF'

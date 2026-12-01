@@ -5,4 +5,17 @@
          is foreground-only - looking it up there kills the process (try/catch can't stop it). -->
     <string id="CfgServerUrl" scope="background"></string>
     <string id="CfgSharedKey" scope="background"></string>
+    <!-- Garmin Connect settings titles. Not scope="background": the background
+         job must not load these (a foreground-only string lookup there kills
+         the process). Boolean settings show the title only; a prompt is not
+         displayed for an on/off switch. -->
+    <string id="NotifyStepsReached">Steps goal reached</string>
+    <string id="NotifyStepsMissed">Steps goal missed</string>
+    <string id="NotifyFloorsReached">Floors goal reached</string>
+    <string id="NotifyActivity">Completed workouts</string>
+    <string id="NotifyRestingHr">Unusual resting heart rate</string>
+    <string id="NotifyBodyBattery">Low Body Battery</string>
+    <string id="NotifySedentary">Sitting still (move bar full)</string>
+    <string id="NotifyNothingToday">Nothing achieved today</string>
+    <string id="NotifySystem">Trial, credit, and key messages</string>
 </strings>

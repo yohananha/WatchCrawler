@@ -17,6 +17,13 @@ import Toybox.UserProfile;
 class ActivityDetector {
 
     static function detectCoreEvent() as Dictionary? {
+        // Off: do not scan history (that walk is the heavy part of this job)
+        // and do not move lastSeen, so nothing is queued and the server is
+        // not asked. A workout that finishes while this is off can still be
+        // announced after it is turned back on, until a newer one exists.
+        if (!Config.notifyOn("notifyActivity")) {
+            return null;
+        }
         if (!(Toybox.UserProfile has :getUserActivityHistory)) {
             return null;
         }
