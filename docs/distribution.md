@@ -99,6 +99,9 @@ calls per day with the estimates (`GET /admin/stats`).
 
 ## Checklist to go live
 
+The Connect IQ Store listing is live:
+[WatchCrawler: Sarcastic RPG Achievements](https://apps.garmin.com/apps/28b21704-ff4a-4887-bc45-5621236cd2ae).
+
 - [ ] Polar product, still to create (dashboard: watchcrawler). One product "WatchCrawler unlock",
       $7.99 USD, one-time. Then a Checkout Link for that product. Copy its link URL (not a checkout
       session URL) → `POLAR_CHECKOUT_URL`. Do not set `reference_id` in the link's own metadata.
@@ -117,11 +120,12 @@ calls per day with the estimates (`GET /admin/stats`).
       `server/README.md` → Hosted mode. Make sure `min_machines_running = 1`.
 - [ ] Daily backup of `/data/licenses.db` (a `fly ssh console -C "sqlite3 ..."` cron, or
       `fly volumes snapshots` which Fly takes daily by default).
-- [ ] `watch/tools/build_personal.sh --store` with the public URL and the shared key → upload the
-      `.iq` to the Connect IQ Store. Keep `watch/keys/developer_key.der` safe: every update must be
+- [x] `watch/tools/build_personal.sh --store` with the public URL and the shared key, uploaded to the
+      Connect IQ Store. Keep `watch/keys/developer_key.der` safe: every update must be
       signed with the same key.
-- [ ] Store listing: icon, screenshots, "7-day free AI trial, $7.99 one-time unlock = 3 years of AI
-      narration; works with built-in lines without it", privacy policy URL.
+- [x] Store listing is live (icon, screenshots, "7-day free AI trial, $7.99 one-time unlock = 3 years of AI
+      narration; works with built-in lines without it", privacy policy URL):
+      https://apps.garmin.com/apps/28b21704-ff4a-4887-bc45-5621236cd2ae
 - [ ] Privacy policy: activity data → your server → Anthropic (zero retention), history kept 10 lines
       per watch, deletion on request (`DELETE /admin/devices/{code}`).
 - [ ] Refund: in the Polar dashboard (or Lemon Squeezy, for an order sold there). A full refund takes

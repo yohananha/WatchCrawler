@@ -80,7 +80,7 @@ Successfully` sanity check that skips the server entirely), **SELECT** goes back
 ## Configuring the server
 
 Garmin Connect Mobile's app-settings screen only exists for apps published through the Connect IQ
-Store; a sideloaded/private app (this one) shows **"No settings"**, confirmed by testing. Also, on the
+Store; a sideloaded build shows **"No settings"**, confirmed by testing. Also, on the
 real watch `Application.Properties` was not reliably readable from the background process and
 kept an empty value from an older install. So the server URL/key are read in this order
 (`source/Config.mc`): Properties, then a Storage copy the foreground app makes at launch, then
@@ -201,11 +201,12 @@ On the watch (developer build), MENU (from the Hall of Shame) opens diagnostics:
 
 ## Releasing
 
-Sideloaded only for now: each user runs `../setup.sh`, which builds a user build with their own
-server baked in. There's no Connect IQ Store listing yet. That would need a Store submission,
-a privacy policy, and Garmin review.
+The app is live in the Connect IQ Store:
+[WatchCrawler: Sarcastic RPG Achievements](https://apps.garmin.com/apps/28b21704-ff4a-4887-bc45-5621236cd2ae).
+Store packages are `tools/build_personal.sh --store` (see [Store (hosted) build](#store-hosted-build)).
+Self-host installs stay sideloaded: `../setup.sh` builds a user build with that person's own server baked in.
 
-To install a new build, copy `.personal-build/bin/WatchCrawler.prg` to the watch's `GARMIN/Apps/`
+To install a new sideloaded build, copy `.personal-build/bin/WatchCrawler.prg` to the watch's `GARMIN/Apps/`
 and open the app once. Builds made before the rename were called `achievements.prg`: delete that
 file from the watch so you don't end up with two copies.
 
