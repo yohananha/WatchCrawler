@@ -1,8 +1,9 @@
 namespace GarminAchievements;
 
 /// <summary>The page a user opens on their phone after the watch says "Out of Mana": type the code from the
-/// watch (and a coupon, if they have one), see the price, then pay at the selected checkout (Polar or Lemon
-/// Squeezy) or with PayPal, or redeem a free coupon. Plain HTML; the server does the payment calls.</summary>
+/// watch (and a coupon, if they have one), see the price, then pay. Polar is the live checkout. Legacy Lemon
+/// Squeezy (<c>PAYMENT_PROVIDER=lemonsqueezy</c>) and PayPal (<c>PAYMENT_PROVIDER=paypal</c>) are used only when
+/// that provider is the one selected. A free coupon redeems with no checkout. Plain HTML; the server does the payment calls.</summary>
 public static class UnlockPage
 {
     public static string Html(HostedSettings s, string? paypalClientId, bool hostedCheckout = false, string merchant = "Lemon Squeezy") => Template

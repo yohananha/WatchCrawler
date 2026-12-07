@@ -3,11 +3,12 @@
 #   fly launch --no-deploy --copy-config --config fly.hosted.toml --name watchcrawler
 #   fly volumes create trigger_data --size 1 --region iad   (skip if the app already has it)
 #   fly secrets set HOSTED=true ANTHROPIC_API_KEY=... WATCH_SHARED_KEY=... ADMIN_KEY=... \
-#       LEMONSQUEEZY_WEBHOOK_SECRET=...   (the checkout URL is public and sits in [env] below)
-#   Switching to Polar (do this only after a product and webhook exist; do not put the Polar URL here):
-#   fly secrets set PAYMENT_PROVIDER=polar POLAR_CHECKOUT_URL=... POLAR_WEBHOOK_SECRET=...
-#   Optional once the product exists: POLAR_PRODUCT_ID=...
-#   Leave PAYMENT_PROVIDER unset to keep this file's Lemon Squeezy checkout. PayPal is not the replacement.
+#       PAYMENT_PROVIDER=polar POLAR_CHECKOUT_URL=... POLAR_WEBHOOK_SECRET=...
+#   Optional: POLAR_PRODUCT_ID=...
+#   Polar is the live checkout (PAYMENT_PROVIDER=polar is a Fly secret, not a value in this file).
+#   The Lemon Squeezy URL in [env] is a legacy provider: used only if PAYMENT_PROVIDER=lemonsqueezy,
+#   or if PAYMENT_PROVIDER is unset and LEMONSQUEEZY_WEBHOOK_SECRET is also set (that pair then wins).
+#   PayPal is used only if PAYMENT_PROVIDER=paypal.
 #   fly deploy --config fly.hosted.toml --image ghcr.io/yohananha/watchcrawler-server:latest
 # WATCH_SHARED_KEY is baked into the public store build, so treat it as public; ADMIN_KEY is not.
 
@@ -36,9 +37,9 @@ primary_region = "iad"
   HOSTED_AI_PER_DAY = "6"
   # Safety valve: past this month's LLM spend every watch gets built-in lines (and you get a report).
   HOSTED_MONTHLY_BUDGET_USD = "150"
-  # Lemon Squeezy public Buy link. Kept so a deploy without PAYMENT_PROVIDER=polar still checks out
-  # here. The webhook secret is a `fly secret`, not in this file. The Polar checkout URL is not set
-  # here: there is no Polar product yet, and it belongs in POLAR_CHECKOUT_URL when one exists.
+  # Legacy Lemon Squeezy Buy link. Used only if PAYMENT_PROVIDER=lemonsqueezy, or if PAYMENT_PROVIDER
+  # is unset and LEMONSQUEEZY_WEBHOOK_SECRET is also set. The live server sets PAYMENT_PROVIDER=polar.
+  # POLAR_CHECKOUT_URL is a Fly secret, not a value in this file. The webhook secret is a Fly secret too.
   LEMONSQUEEZY_CHECKOUT_URL = "https://watchcrawler.lemonsqueezy.com/checkout/buy/2e8aafe7-44f4-467d-9cf8-eee1ebd2a949"
   # Shown on the home, terms, refunds and privacy pages. CONNECTIQ_URL (the store listing) turns the
   # home page's "coming soon" into a store button once the app is published.
