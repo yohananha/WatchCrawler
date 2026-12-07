@@ -203,6 +203,8 @@ On the watch (developer build), MENU (from the Hall of Shame) opens diagnostics:
 
 The app is live in the Connect IQ Store:
 [WatchCrawler: Sarcastic RPG Achievements](https://apps.garmin.com/apps/28b21704-ff4a-4887-bc45-5621236cd2ae).
+Store 1.1.0 went live on 30 Nov 2026. Store 1.2.0 (per-announcement switches, achievement name in the
+notification title) was submitted on 1 Dec 2026 and works.
 Store packages are `tools/build_personal.sh --store` (see [Store (hosted) build](#store-hosted-build)).
 Self-host installs stay sideloaded: `../setup.sh` builds a user build with that person's own server baked in.
 

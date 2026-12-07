@@ -40,7 +40,7 @@ You run the server and bring your own AI key.
 
 | | |
 |---|---|
-| ⌚ **A Garmin watch** | fenix 7 / 7 Pro / 8, epix Pro (see the [list](#supported-watches)) |
+| ⌚ **A Garmin watch** | fenix 7, 7 Pro, fenix 8 47mm (standard, Solar, Pro), epix Pro 51mm (see the [list](#supported-watches)) |
 | 🔑 **An AI key** (yours, so you control the cost) | [Anthropic Claude](https://console.anthropic.com/settings/keys) (recommended) or [DeepSeek](https://platform.deepseek.com/api_keys) (cheapest) |
 | ☁️ **A free Fly.io account** | runs your personal WatchCrawler server; setup creates it for you ([fly.io](https://fly.io)) |
 | 🛠️ **Garmin's Connect IQ SDK** | one-time install, used to build the app for your watch ([download](https://developer.garmin.com/connect-iq/sdk/)) |
@@ -152,8 +152,10 @@ to `watch/manifest.xml` and download it in the SDK Manager.
 | `docker-compose.yml` | Run the server locally instead of on Fly.io |
 
 **Store version:** the same code also runs as one shared, developer-paid server with a free trial and
-a one-time Polar unlock (`HOSTED=true`; Lemon Squeezy until `PAYMENT_PROVIDER=polar`, or a coupon). The numbers behind it (cost per user, price) and the
-go-live checklist are in [`docs/distribution.md`](docs/distribution.md); the mechanics in the
+a one-time Polar unlock (`HOSTED=true`, `PAYMENT_PROVIDER=polar` on `watchcrawler.fly.dev`, or a coupon).
+Store 1.1.0 went live on 30 Nov 2026. Store 1.2.0 (per-announcement switches, achievement name in the
+notification title) was submitted on 1 Dec 2026 and works. The numbers behind it (cost per user, price)
+and the go-live notes are in [`docs/distribution.md`](docs/distribution.md); the mechanics in the
 server and watch READMEs.
 
 **Developer builds** of the watch app keep the diagnostics screen (MENU), the fake-achievement
