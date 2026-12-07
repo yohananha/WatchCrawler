@@ -101,8 +101,8 @@ var store = hosted.Enabled ? app.Services.GetRequiredService<LicenseStore>() : n
 var paypal = hosted.Enabled ? app.Services.GetService<PayPalClient>() : null;
 var lemon = hosted.Enabled ? LemonSqueezy.Settings.FromEnvironment(Environment.GetEnvironmentVariable) : null;
 var polar = hosted.Enabled ? Polar.Settings.FromEnvironment(Environment.GetEnvironmentVariable) : null;
-// Unset PAYMENT_PROVIDER keeps Lemon Squeezy while that pair is configured, so a deploy of this
-// build does not move the live checkout. PAYMENT_PROVIDER=polar is the switch.
+// PAYMENT_PROVIDER=polar is the live checkout. If it is unset, a configured Lemon Squeezy pair is the
+// legacy fallback and wins over Polar. See StartupConfig.ResolveCheckout.
 var checkout = StartupConfig.ResolveCheckout(Environment.GetEnvironmentVariable);
 var merchant = StartupConfig.MerchantName(checkout);
 // A "-latest" model alias: look it up now, so the startup log says which model is in use.
@@ -410,7 +410,7 @@ if (store is not null)
         UnlockPage.Html(hosted, paypal?.ClientId, checkout is CheckoutProvider.LemonSqueezy or CheckoutProvider.Polar, merchant),
         "text/html"));
 
-    // Lemon Squeezy (merchant of record) tells us an order was paid. Signed with the webhook secret; the watch
+    // Legacy Lemon Squeezy webhook, used only when that provider is selected. Signed with the webhook secret; the watch
     // code rides along as custom data from the checkout link. Idempotent per order id.
     app.MapPost("/webhook/lemonsqueezy", async (HttpContext ctx, ILogger<Program> log) =>
     {
@@ -462,9 +462,9 @@ if (store is not null)
         return Results.Ok(new { licensedUntil = licensed.LicensedUntil?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) });
     });
 
-    // Polar tells us an order was paid. The watch code comes back as metadata.reference_id. Kept registered
-    // whenever the Polar secret is set, including while checkout is still Lemon Squeezy, so a Polar test
-    // endpoint can be pointed here before PAYMENT_PROVIDER=polar. Idempotent per Polar order id.
+    // Polar (the live checkout) tells us an order was paid. The watch code comes back as metadata.reference_id.
+    // The route stays registered whenever POLAR_WEBHOOK_SECRET is set, including if checkout is the legacy
+    // Lemon Squeezy provider. Idempotent per Polar order id.
     app.MapPost("/webhook/polar", async (HttpContext ctx, ILogger<Program> log) =>
     {
         if (polar is null) return Results.StatusCode(404);
@@ -536,7 +536,7 @@ if (store is not null)
         if (device is null) return Results.Json(new { error = "Unknown code. Check the code on your watch (open WatchCrawler, press MENU)." }, statusCode: 404);
         var now = DateTimeOffset.UtcNow;
         var c = store.UsableCoupon(coupon, now);
-        // Hosted checkout (Polar or Lemon Squeezy): our coupons table only does free (100%) unlocks. Any other
+        // Hosted checkout (Polar, or legacy Lemon Squeezy when that provider is selected): our coupons table only does free (100%) unlocks. Any other
         // code is one of their discount codes and is passed through, where they validate it.
         var hostedCheckout = checkout is CheckoutProvider.LemonSqueezy or CheckoutProvider.Polar;
         var atCheckout = hostedCheckout && !string.IsNullOrWhiteSpace(coupon) && (c is null || c.PercentOff < 100) ? coupon!.Trim() : null;
@@ -604,7 +604,7 @@ if (store is not null)
         return Results.Ok(new { licensedUntil = device.LicensedUntil?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) });
     });
 
-    // A 100% coupon (friends, testers): no PayPal round trip at all.
+    // A 100% coupon (friends, testers): no checkout round trip.
     app.MapPost("/unlock/redeem", (UnlockRequest req) =>
     {
         var device = store.ByCode(req.Code ?? "");

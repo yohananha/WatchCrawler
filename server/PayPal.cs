@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace GarminAchievements;
 
-/// <summary>The two PayPal Checkout REST calls the unlock page needs: create an order for a price, and capture it
+/// <summary>PayPal Checkout, used only if <c>PAYMENT_PROVIDER=paypal</c> (or if no Polar or Lemon Squeezy pair is set and these credentials are). The two REST calls the unlock page needs: create an order for a price, and capture it
 /// once the buyer approved it in PayPal's pop-up (the page's JS does the approving; the server does both calls
 /// so the price and the result can't be tampered with). Credentials come from PAYPAL_CLIENT_ID /
 /// PAYPAL_CLIENT_SECRET; PAYPAL_ENV=sandbox (default) or live.</summary>

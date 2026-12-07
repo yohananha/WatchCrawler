@@ -70,9 +70,10 @@ public static class StartupConfig
         return errors;
     }
 
-    /// <summary>Which checkout the unlock page links to. Unset <c>PAYMENT_PROVIDER</c> keeps Lemon Squeezy when that
-    /// pair is set (the live server), and uses Polar only when Polar is configured and Lemon Squeezy is not.
-    /// PayPal is not selected while either merchant-of-record pair is set. An unknown provider name resolves to
+    /// <summary>Which checkout the unlock page links to. Polar (<c>PAYMENT_PROVIDER=polar</c>) is the live
+    /// checkout. Unset <c>PAYMENT_PROVIDER</c> selects the legacy Lemon Squeezy provider when that pair is
+    /// set, otherwise Polar, otherwise PayPal. PayPal is used only when it is the provider selected, and not
+    /// while a Lemon Squeezy or Polar pair is set and the provider is unset. An unknown provider name resolves to
     /// <see cref="CheckoutProvider.None"/>; <see cref="ValidateHosted"/> rejects it at startup.</summary>
     public static CheckoutProvider ResolveCheckout(Func<string, string?> env)
     {

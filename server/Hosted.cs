@@ -5,7 +5,7 @@ using Microsoft.Data.Sqlite;
 namespace GarminAchievements;
 
 /// <summary>Hosted mode: one server, many watches, the developer's API key. Every watch identifies itself
-/// with X-Device-Id, gets a free trial, then needs a one-time unlock (PayPal, or a coupon) for
+/// with X-Device-Id, gets a free trial, then needs a one-time unlock (Polar on the live server, or a coupon) for
 /// <see cref="LicenseYears"/> of AI narration, capped at <see cref="AiPerDay"/> AI-written achievements a
 /// day. Outside that, the watch uses its built-in lines. Off (the default) = the original one-server-per-user
 /// bring-your-own-key mode.</summary>
@@ -132,7 +132,7 @@ public static class Licensing
 }
 
 /// <summary>All hosted-mode state in one SQLite file on the data volume: devices (trial/licence/daily AI count),
-/// per-device joke history, coupons and PayPal orders. One open connection, serialized with a lock: a few
+/// per-device joke history, coupons and checkout orders (Polar, or legacy Lemon Squeezy or PayPal when that provider is selected). One open connection, serialized with a lock: a few
 /// hundred watches making ~15 tiny requests a day each is nowhere near a contention problem.</summary>
 public sealed class LicenseStore : IDisposable
 {
@@ -383,7 +383,7 @@ public sealed class LicenseStore : IDisposable
         lock (_lock) return Exec("DELETE FROM coupons WHERE code = $c", ("$c", code.Trim().ToUpperInvariant())) > 0;
     }
 
-    // ---- orders (PayPal, or a 100% coupon "order") ---------------------------------
+    // ---- orders (Polar, legacy Lemon Squeezy, PayPal, or a 100% coupon) ------------
 
     public void CreateOrder(string orderId, string deviceId, string code, double amountUsd, string? coupon, DateTimeOffset now)
     {

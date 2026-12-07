@@ -5,7 +5,8 @@ using System.Text.Json;
 
 namespace GarminAchievements;
 
-/// <summary>Lemon Squeezy as merchant of record: they run the checkout, collect tax, handle refunds and pay the
+/// <summary>Legacy Lemon Squeezy provider, used only if <c>PAYMENT_PROVIDER=lemonsqueezy</c> (or <c>lemon</c>),
+/// or if <c>PAYMENT_PROVIDER</c> is unset and this pair is configured (then it wins over Polar). They run the checkout, collect tax, handle refunds and pay the
 /// developer out. We only (1) send the buyer to the hosted checkout with the watch code in the custom data and
 /// (2) license the device when the signed <c>order_created</c> webhook says the order is paid, and take back the years it
 /// added when <c>order_refunded</c> says it was refunded in full (both events must be ticked on the webhook).

@@ -20,11 +20,12 @@ payment for apps in the store, so instead:
 
 - the app is **free in the store**;
 - the server runs the **trial and the licence** (it needs to know every watch anyway);
-- the unlock is sold through a merchant of record. **Polar** is the replacement (organization
-  WatchCrawler). **Lemon Squeezy** is still the live checkout until `PAYMENT_PROVIDER=polar`, because
-  Lemon Squeezy stops processing on 31 March 2027 and no Polar product exists yet. PayPal Checkout
-  stays wired as an alternative and is not the replacement: it makes *you* the seller (business
-  account, tax, chargebacks).
+- the unlock is sold through a merchant of record. **Polar** is the live checkout (organization
+  WatchCrawler, slug `watchcrawler`): a one-time **$7.99** product named WatchCrawler, success URL
+  `https://watchcrawler.fly.dev/unlock`. The hosted server runs with `PAYMENT_PROVIDER=polar`.
+  **Lemon Squeezy** is no longer the checkout. Its webhook can still revoke a refund of an order
+  sold there. PayPal Checkout stays wired as an alternative and is not the checkout in use: it makes
+  *you* the seller (business account, tax, chargebacks).
 
 ## Business model
 
@@ -65,14 +66,14 @@ Fixed costs, about **$60/year** (≈ $180 over 3 years): one always-on Fly machi
 
 ## What a sale nets
 
-The table is the current Lemon Squeezy rate, 5% + $0.50 (PayPal Checkout in brackets). Polar's public
-Starter plan, which is what an organization created on or after 27 May 2026 starts on, is the same
-5% + 50¢, plus 1.5% when the card was issued outside the US. Fees are on the total the customer pays,
-tax included, and are not returned on a refund. Which plan this organization is actually on is on the
-Polar billing page; this file does not assume Early Member (4% + 40¢, only for organizations created
-before that date).
+The table is the 5% + $0.50 schedule. Polar's public Starter plan, which is what an organization
+created on or after 27 May 2026 starts on, is that rate, plus 1.5% when the card was issued outside
+the US. That extra 1.5% is not in the table. Lemon Squeezy charged the same 5% + $0.50. Fees are on
+the total the customer pays, tax included, and are not returned on a refund. Which plan this
+organization is actually on is on the Polar billing page; this file does not assume Early Member
+(4% + 40¢, only for organizations created before that date).
 
-Lemon Squeezy (5% + $0.50; PayPal Checkout in brackets for comparison):
+5% + $0.50 (PayPal Checkout in brackets for comparison):
 
 | Price | Net |
 |---|---|
@@ -87,44 +88,50 @@ dollars), so let them accumulate rather than paying out every sale.
 ## Price evaluation
 
 - Expected cost per paying user ≈ $4.55 (AI) + $0.55 (trials) + $0.40-1.80 (fixed) ≈ **$5.5-6.9**.
-- **$7.99 nets $7.09**: covers the expected case from the first ~100 buyers. Only a user who hits the
-  cap every single day for 3 years ($9.40) costs more than they paid.
+- **$7.99 nets $7.09** on the 5% + $0.50 schedule: covers the expected case from the first ~100 buyers.
+  A card issued outside the US also pays Polar's extra 1.5%. Only a user who hits the cap every single
+  day for 3 years ($9.40) costs more than they paid.
 - $5.99 runs slightly at a loss until about 500 users.
 - If a lower price matters more: **$5.99 with a cap of 4/day** (worst case $6.26, expected ≈ $3).
 - Upfront risk is only the infrastructure (~$5/month). Set `HOSTED_MONTHLY_BUDGET_USD` and a spend
   limit in the Anthropic console so a surprise can't run away.
 
-Before fixing the price for good: run a week on your own watches and compare real tokens per call and
-calls per day with the estimates (`GET /admin/stats`).
+The live price is **$7.99**. The notes above are why. Once there is real usage, compare tokens per
+call and calls per day with the estimates (`GET /admin/stats`). A paid purchase has not been run
+end to end yet.
 
 ## Checklist to go live
 
-- [ ] Polar product, still to create (dashboard: watchcrawler). One product "WatchCrawler unlock",
-      $7.99 USD, one-time. Then a Checkout Link for that product. Copy its link URL (not a checkout
-      session URL) → `POLAR_CHECKOUT_URL`. Do not set `reference_id` in the link's own metadata.
-      Settings → Webhooks → URL `https://<server>/webhook/polar`, raw JSON, events `order.paid` and
-      `order.refunded`. Polar generates the secret; copy it → `POLAR_WEBHOOK_SECRET`. Optional, once
-      the product exists: its id → `POLAR_PRODUCT_ID`. Then `PAYMENT_PROVIDER=polar`. Until those are
-      set, leave `PAYMENT_PROVIDER` unset so the live server stays on Lemon Squeezy. A sandbox webhook
-      is not labeled test mode; point it at a server you are willing to license.
-- [ ] Lemon Squeezy stays configured for orders already sold: `LEMONSQUEEZY_CHECKOUT_URL` and
-      `LEMONSQUEEZY_WEBHOOK_SECRET`, events `order_created` and `order_refunded`. The webhook still
-      revokes a full refund after checkout has moved to Polar.
-- [ ] Discounts for friends: 100% = our coupons (`coupon add FRIEND 100 --uses 1`); partial =
-      a discount code in the Polar dashboard (buyers type it in the same coupon box). The Checkout
-      Link has to allow discount codes. Same idea on Lemon Squeezy while that checkout is still live.
-- [ ] Deploy the hosted server (`server/fly.hosted.toml`), `fly secrets set` everything in
-      `server/README.md` → Hosted mode. Make sure `min_machines_running = 1`.
+The Connect IQ Store listing is live:
+[WatchCrawler: Sarcastic RPG Achievements](https://apps.garmin.com/apps/28b21704-ff4a-4887-bc45-5621236cd2ae).
+Store **1.1.0** went live on 30 Nov 2026. Store **1.2.0** (per-announcement switches, and the
+achievement name in the notification title) was submitted on 1 Dec 2026 and works.
+
+- [x] Polar is the live checkout. Organization WatchCrawler (slug `watchcrawler`), one-time $7.99
+      product named "WatchCrawler", success URL `https://watchcrawler.fly.dev/unlock`. The hosted
+      server `watchcrawler.fly.dev` is deployed with `PAYMENT_PROVIDER=polar` (PR #6). Webhook
+      `https://watchcrawler.fly.dev/webhook/polar`, API version 2026-10. Do not put `reference_id`
+      in the Checkout Link's saved metadata. The webhook secret stays a Fly secret, not in git.
+- [ ] If an order was sold on Lemon Squeezy, keep that webhook (`order_created` and `order_refunded`)
+      so a full refund still revokes. Polar has replaced it as the checkout.
+- [ ] Discounts for friends: 100% = our coupons (`coupon add FRIEND 100 --uses 1`); a partial
+      discount is a code in the Polar dashboard (buyers type it in the same coupon box). The Checkout
+      Link has to allow discount codes.
+- [x] Hosted server deployed at `watchcrawler.fly.dev` with `PAYMENT_PROVIDER=polar`.
 - [ ] Daily backup of `/data/licenses.db` (a `fly ssh console -C "sqlite3 ..."` cron, or
       `fly volumes snapshots` which Fly takes daily by default).
-- [ ] `watch/tools/build_personal.sh --store` with the public URL and the shared key → upload the
-      `.iq` to the Connect IQ Store. Keep `watch/keys/developer_key.der` safe: every update must be
+- [x] `watch/tools/build_personal.sh --store` with the public URL and the shared key, uploaded to the
+      Connect IQ Store. Keep `watch/keys/developer_key.der` safe: every update must be
       signed with the same key.
-- [ ] Store listing: icon, screenshots, "7-day free AI trial, $7.99 one-time unlock = 3 years of AI
-      narration; works with built-in lines without it", privacy policy URL.
-- [ ] Privacy policy: activity data → your server → Anthropic (zero retention), history kept 10 lines
-      per watch, deletion on request (`DELETE /admin/devices/{code}`).
+- [x] Store listing is live (icon, screenshots, "7-day free AI trial, $7.99 one-time unlock = 3 years of AI
+      narration; works with built-in lines without it", privacy policy URL):
+      https://apps.garmin.com/apps/28b21704-ff4a-4887-bc45-5621236cd2ae
+- [x] Privacy policy is live at https://watchcrawler.fly.dev/privacy. Activity data goes to the
+      developer's server, then Anthropic (not used for training; deleted after a limited retention
+      period; the device id is not sent). The last 10 achievement texts are kept per watch.
+      Deletion on request (`DELETE /admin/devices/{code}`).
 - [ ] Refund: in the Polar dashboard (or Lemon Squeezy, for an order sold there). A full refund takes
       back that order's years automatically (`order.refunded` with status `refunded`, or Lemon
       Squeezy `order_refunded`). A partial refund keeps them. By hand: `POST /admin/license {code, revoke:true}`.
+- [ ] A real end-to-end paid Polar purchase has not been tested yet.
 - [ ] Income tax on the payouts.

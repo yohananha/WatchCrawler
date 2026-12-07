@@ -6,7 +6,8 @@ API key: `../setup.sh` deploys it to Fly.io from the prebuilt image
 `ghcr.io/yohananha/watchcrawler-server`. It also has a blind-comparison mode for picking an LLM.
 
 It also has a **hosted mode** (`HOSTED=true`): one server for every user of the Connect IQ Store
-version, the developer's API key, a free trial per watch and a one-time PayPal/coupon unlock. See
+version, the developer's API key, a free trial per watch and a one-time Polar unlock (a coupon works
+too). The live server is `watchcrawler.fly.dev` with `PAYMENT_PROVIDER=polar`. See
 [Hosted mode](#hosted-mode) below and [`../docs/distribution.md`](../docs/distribution.md) for the
 business side.
 
@@ -16,10 +17,10 @@ business side.
 |---|---|
 | `Program.cs` | API endpoints, shared-key auth, startup checks, compare mode, hosted-mode unlock/admin endpoints |
 | `Hosted.cs` | Hosted mode: settings, trial/licence rules (`Licensing`), the SQLite store of devices, per-device history, coupons, orders |
-| `Polar.cs` | Polar checkout link + signed order webhook (the replacement payment provider) |
-| `LemonSqueezy.cs` | Lemon Squeezy checkout link + signed order webhook (live until `PAYMENT_PROVIDER=polar`) |
-| `PayPal.cs` | PayPal Checkout REST: create and capture an order (alternative) |
-| `UnlockPage.cs` | The `/unlock` page (code + coupon + PayPal button) |
+| `Polar.cs` | Polar checkout link + signed order webhook (the live store checkout) |
+| `LemonSqueezy.cs` | Lemon Squeezy checkout link + signed order webhook (kept so a refund of an older order can still revoke) |
+| `PayPal.cs` | PayPal Checkout REST: create and capture an order (alternative, not the live checkout) |
+| `UnlockPage.cs` | The `/unlock` page (code, coupon, and whichever checkout is selected) |
 | `CouponCli.cs` | `dotnet GarminAchievements.dll coupon add|list|del` |
 | `StartupConfig.cs` | `LLM_PROVIDER` mapping; refuses to start without an API key or `WATCH_SHARED_KEY` |
 | `Models.cs` | Event, achievement, settings |
@@ -134,9 +135,9 @@ digest is sent on the first request after 24 hours rather than from a timer. Sta
   due, a `notice`: *Trial Mana Fading* (last `TrialWarnDays` of the trial) or *Out of Mana* (trial
   over / licence expired) with the unlock URL and code.
 - **Unlock:** `GET /unlock` is the page; it calls `GET /unlock/price?code&coupon`, then one of:
-  - **Polar** (the replacement; merchant of record): selected with `PAYMENT_PROVIDER=polar` once
-    `POLAR_CHECKOUT_URL` and `POLAR_WEBHOOK_SECRET` are set. The page links to the Checkout Link with
-    the watch code as `reference_id` (Polar copies it to `metadata.reference_id` on the order) and, for
+  - **Polar** (the live checkout; merchant of record): `PAYMENT_PROVIDER=polar` on
+    `watchcrawler.fly.dev`, with `POLAR_CHECKOUT_URL` and `POLAR_WEBHOOK_SECRET` set. The page links
+    to the Checkout Link with the watch code as `reference_id` (Polar copies it to `metadata.reference_id` on the order) and, for
     a partial discount, `discount_code`. Their `order.paid` webhook, signed with the webhook secret,
     hits `POST /webhook/polar`; a `paid` order licenses the device. `order.refunded` with status
     `refunded` (a full refund) takes back the years that order added; status `partially_refunded`
@@ -144,10 +145,10 @@ digest is sent on the first request after 24 hours rather than from a timer. Sta
     ignores a paid event for a different product. A paid order with an unknown code is reported so you
     can license it by hand. Amounts are `total_amount` in cents of `currency` (there is no separate
     USD total). Sandbox deliveries are not marked as test mode in the payload.
-  - **Lemon Squeezy** (still the live checkout while `PAYMENT_PROVIDER` is unset and `LEMONSQUEEZY_*`
-    is set): the page links to the product's checkout with the watch code as `checkout[custom][code]`.
+  - **Lemon Squeezy** (no longer the live checkout): if `PAYMENT_PROVIDER` is unset and `LEMONSQUEEZY_*`
+    is set, the page still links to that product's checkout with the watch code as `checkout[custom][code]`.
     `POST /webhook/lemonsqueezy` licenses a `paid` `order_created` and revokes a full `order_refunded`.
-    That webhook stays registered after the Polar switch so a refund of an old order still revokes.
+    Leave that webhook in place so a refund of an old order still revokes.
   - **PayPal** (alternative, not the replacement): `POST /unlock/order` + `POST /unlock/capture`; the
     server creates the order at the server's price and verifies the captured amount and status before
     licensing. The unlock page uses it only when it is the selected provider.
@@ -173,12 +174,13 @@ digest is sent on the first request after 24 hours rather than from a timer. Sta
   what limit spend. `WATCH_SHARED_KEY` is still required (keeps casual scripts out).
 
 Settings: `HOSTED_UNLOCK_URL` (required, shown on the watch), `ADMIN_KEY` (required), `DATA_DIR`
-(required: the database is `DATA_DIR/licenses.db`). Checkout: `PAYMENT_PROVIDER=polar` plus
-`POLAR_CHECKOUT_URL` + `POLAR_WEBHOOK_SECRET` (optional `POLAR_PRODUCT_ID`); or, until that switch,
-`LEMONSQUEEZY_CHECKOUT_URL` + `LEMONSQUEEZY_WEBHOOK_SECRET`; or `PAYPAL_CLIENT_ID` +
-`PAYPAL_CLIENT_SECRET` (+ `PAYPAL_ENV=sandbox|live`); or neither (coupons only). With
-`PAYMENT_PROVIDER` unset, a configured Lemon Squeezy pair wins over Polar so the live server does not
-move by itself. `HOSTED_PRICE_USD` (keep it equal to the product price in the provider),
+(required: the database is `DATA_DIR/licenses.db`). The deployed server uses `PAYMENT_PROVIDER=polar`
+plus `POLAR_CHECKOUT_URL` and `POLAR_WEBHOOK_SECRET` (optional `POLAR_PRODUCT_ID`). The code can also
+select Lemon Squeezy (`LEMONSQUEEZY_CHECKOUT_URL` + `LEMONSQUEEZY_WEBHOOK_SECRET`) or PayPal
+(`PAYPAL_CLIENT_ID` + `PAYPAL_CLIENT_SECRET`, and `PAYPAL_ENV=sandbox|live`), or neither (coupons
+only). With `PAYMENT_PROVIDER` unset, a configured Lemon Squeezy pair wins over Polar, so a deploy
+does not change the checkout unless that variable is set. `HOSTED_PRICE_USD` (keep it equal to the
+product price in the provider),
 `HOSTED_TRIAL_DAYS`, `HOSTED_LICENSE_YEARS`, `HOSTED_AI_PER_DAY`, `HOSTED_MONTHLY_BUDGET_USD`.
 Deploy with [`fly.hosted.toml`](fly.hosted.toml) (always-on machine, volume). Back up
 `/data/licenses.db` (Fly's daily volume snapshots are the minimum).
