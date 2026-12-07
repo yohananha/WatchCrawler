@@ -7,6 +7,10 @@
 <p align="center"><b>Your Garmin watch, narrated by a sarcastic dungeon "System".</b><br>
 Finish a run, hit your step goal, or sit on the couch all day, and your watch pops up an RPG achievement about it.</p>
 
+<p align="center"><a href="https://apps.garmin.com/apps/28b21704-ff4a-4887-bc45-5621236cd2ae"><b>Get it from the Connect IQ Store</b></a><br>
+<b>WatchCrawler: Sarcastic RPG Achievements</b>. Install it and you're done.<br>
+Free 7-day trial, then a one-time <b>$7.99</b> unlock (3 years of AI narration). No API key, and no server of your own.</p>
+
 > **LEGENDARY ACHIEVEMENT — Outran Your Own Excuses**
 > 10.2 km, 18% further than usual. The System is mildly impressed and deeply annoyed.
 > *Reward: a slightly less judgmental stare.*
@@ -16,6 +20,21 @@ Finish a run, hit your step goal, or sit on the couch all day, and your watch po
 > *Reward: a participation trophy made of lint.*
 
 ---
+
+## Store or self-host
+
+| | **Connect IQ Store** | **Self-host** |
+|---|---|---|
+| Setup | Install from the [Connect IQ Store](https://apps.garmin.com/apps/28b21704-ff4a-4887-bc45-5621236cd2ae) | An AI key, a Fly.io account, the Connect IQ SDK, and a USB copy onto the watch |
+| Cost | Free 7-day trial, then **$7.99 once** for 3 years of AI narration (up to 6 AI achievements a day). The developer pays the AI. After the trial, or after the 3 years, built-in lines still work. | Free. You pay your AI provider, about **$0.48/month** with Claude at 10 a day (less with DeepSeek). |
+| Where activity data goes | The developer's hosted server, then Anthropic. The server keeps a device id, unlock status, and the last 10 achievement texts. Activity numbers are not kept in the database. | Your own server, then your AI provider. Not sent to the developer. |
+| Quiet hours and the daily cap | Fixed on the hosted server (23:00–07:00, at most 10 a day) | Change the `DAY_*` values in `server/fly.toml`, then `fly deploy` |
+| Watches | The store build: the models in [`watch/manifest.xml`](watch/manifest.xml) | Those, or any other Connect IQ 5.0+ model you add to the manifest and build for |
+| Turning one announcement off | In the Garmin Connect app: your watch, **WatchCrawler**, **Settings**. One switch per type. | The same switches are compiled into the default user build, but Garmin Connect shows "No settings" for a sideloaded app, so they stay on. |
+
+## Self-host (free, bring your own AI key)
+
+You run the server and bring your own AI key.
 
 ## What you need
 
@@ -80,6 +99,8 @@ step goal, and the dreaded *"nothing achieved today"*. Quiet hours are 23:00–0
 
 ## Privacy: what goes where
 
+**Self-host** (the server `setup.sh` creates for you):
+
 - **Your activity data** goes from the watch to **your own server**, then to **your chosen AI
   provider** to write the joke. It's never sent to the WatchCrawler developer.
 - **Your API key** is stored only as an encrypted secret on your server, not on your computer
@@ -88,6 +109,16 @@ step goal, and the dreaded *"nothing achieved today"*. Quiet hours are 23:00–0
   failed (for example "AI provider timed out" or a watch network error code), an anonymous install
   id, and the app version. **No keys, no activity or health data, no names.** Setup asks first. To
   turn it off later, set `REPORT_ERRORS=false` on your server (`fly secrets set REPORT_ERRORS=false`).
+
+**Store version:** the watch sends the same kind of event (its type, the sport or profile name, the
+numbers for that event, how they compare with your own recent average, and the time) to the
+**developer's server** on Fly.io (United States). That server asks **Anthropic** to write the joke,
+and does not send Anthropic the device id. Per watch it stores a device id (not your name or
+Garmin account), the unlock code and status, and the last 10 achievement texts. Activity details
+are not kept in the database after the text is written (server logs can briefly hold the event
+type and its main number, plus an abbreviated device id and the IP address). No GPS route, no
+heart-rate recording, no sleep data. Error reports (what failed, an anonymous install id, the app
+version; no activity data) go to the developer.
 
 ## Troubleshooting
 
@@ -101,10 +132,12 @@ step goal, and the dreaded *"nothing achieved today"*. Quiet hours are 23:00–0
 
 ## Supported watches
 
-`fenix847mm`, `fenix7`, `fenix7pro`, `fenix8solar47mm`, `fenix8pro47mm`, `epix2pro51mm`. Other
-watches with Connect IQ 5.0+ will probably work: add your model's id to `watch/manifest.xml` and
-download it in the SDK Manager. [Open an issue](https://github.com/yohananha/WatchCrawler/issues)
-if it works (or doesn't).
+The **store build** supports the watches in `watch/manifest.xml`: `fenix847mm`, `fenix7`, `fenix7pro`,
+`fenix8solar47mm`, `fenix8pro47mm`, `epix2pro51mm`.
+
+On a self-hosted build, other watches with Connect IQ 5.0+ will probably work: add your model's id
+to `watch/manifest.xml` and download it in the SDK Manager.
+[Open an issue](https://github.com/yohananha/WatchCrawler/issues) if it works (or doesn't).
 
 ---
 
@@ -124,9 +157,10 @@ go-live checklist are in [`docs/distribution.md`](docs/distribution.md); the mec
 server and watch READMEs.
 
 **Developer builds** of the watch app keep the diagnostics screen (MENU), the fake-achievement
-injector, remote test-trigger polling and the settings entries:
+injector, remote test-trigger polling and the server settings (URL and shared key):
 `watch/tools/build_personal.sh --dev <device>`. User builds (the default, and what setup makes)
-leave all of these out. See [`watch/README.md`](watch/README.md).
+leave those out. The per-announcement switches are in the user build too (`resources-user/`);
+Garmin Connect only shows them for an install from the store. See [`watch/README.md`](watch/README.md).
 
 The server image is built and published to `ghcr.io/yohananha/watchcrawler-server` by CI on every
 push to `main`.
