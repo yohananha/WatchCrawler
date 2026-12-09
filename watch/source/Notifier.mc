@@ -47,14 +47,16 @@ class Notifier {
         return notify(popupTitle(label, headline), headline, a["text"] as String);
     }
 
-    // "RARE: Outran Your Excuses". Names are already capped at 26 characters,
+    // "RARE" / "Outran Your Excuses" on two lines. Names are already capped at 26 characters,
     // so the longest real title is "LEGENDARY: " plus that name. Garmin's
     // showNotification docs publish no length limit; the only limit in this
     // app is the 255-byte wake prompt, and this line stays under it.
     private static const POPUP_TITLE_MAX = 64;
 
     private static function popupTitle(label as String, headline as String) as String {
-        var prefix = label + ": ";
+        // Tier on its own line, achievement name below it, so the pop-up reads
+        // as a heading plus a second line instead of one run-on sentence.
+        var prefix = label + "\n";
         var room = POPUP_TITLE_MAX - prefix.length();
         if (room < 4) {
             return label;
